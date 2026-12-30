@@ -1,0 +1,8 @@
+anndata
+numpy
+scipy
+pandas
+networkx
+numba
+matplotlib
+pillow

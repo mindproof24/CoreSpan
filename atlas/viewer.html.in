@@ -1,0 +1,287 @@
+<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>__TITLE__</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#22364a;font:14px system-ui}header{padding:20px;background:#182f46;color:white}h1{margin:0;font-size:25px}main{padding:16px}.controls{background:white;padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5;border-radius:10px}button,select,input{padding:6px;font:inherit}button{cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.panel{background:white;border:1px solid #d9e0e8;border-radius:12px;padding:15px;min-width:0}h2{font-size:18px;margin:0 0 10px}canvas{width:100%;height:390px;background:#fcfdff}#heat{height:220px}#tree{height:300px}small,.note{color:#637286}.scroll{max-height:260px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px;text-align:left;border-bottom:1px solid #ddd}th{position:sticky;top:0;background:#edf2f8}#status{padding:12px}.tag{background:#edf2f8;padding:7px;display:inline-block;margin:3px;border-radius:5px}@media(max-width:900px){.grid{grid-template-columns:1fr}}</style><main><section class="panel cluster-picker" aria-labelledby="cluster-heading"><h1>__TITLE__</h1><h2 id="cluster-heading">Cell clusters</h2><p>Select a UMAP cluster to inspect its network and cell activity.</p><canvas id="selector" width="740" height="330" style="width:min(740px,100%);height:auto;cursor:pointer"></canvas><div id="clusterButtons" role="group" aria-label="Cell clusters"></div></section><style>.networkSplit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}.networkSplit>div{min-width:0}@media(max-width:1050px){.networkSplit{grid-template-columns:1fr}}</style><section class="panel" style="grid-column:1/-1"><h2 id="networkTitle">Selected core gene network</h2>
+<div><label>Core <select id="netCore"></select></label> <label>Network cluster <select id="netRegion"><option value="best">Highest mean activity (automatic)</option><option value="all">All cells</option></select></label> <label>Edge budget <select id="netBudget"><option value="1">Top n</option><option value="2" selected>Top 2n</option><option value="3">Top 3n</option><option value="all">All eligible</option></select></label> <label>Minimum joint detection <input id="netJoint" type="number" min="0" max="1" step=".05" value=".10" style="width:80px"></label> <label><input id="netBackbone" type="checkbox">Reference backbone (dashed, context only)</label> <label><input id="netBio" type="checkbox">Additional DB context (faint)</label> <label>Additional context type <select id="netBioType"><option value="all">All types</option><option value="tf">TF</option><option value="kinase">Kinase</option><option value="reactome">Reactome</option></select></label> <label>Unconnected displayed nodes <select id="netIsolates"><option value="dim">Dim + dashed outline</option><option value="hide">Hide</option><option value="show">Show normally</option></select></label> <label><input id="netInspect" type="checkbox" checked>Click details</label> <label><input id="netLabels" type="checkbox">All labels</label> <button id="netReset">Reset zoom</button> <button id="netResetLayout">Reset node positions</button></div>
+<p id="networkInfo"></p><div id="networkLegend"></div><p id="networkSelection" style="background:#edf2f8;padding:12px;white-space:pre-line">Click an edge or gene to inspect it.</p><div class="networkSplit"><div><h3>Gene network</h3><div style="overflow:hidden;border:1px solid #ddd"><svg id="geneNetwork" viewBox="0 0 1200 720" style="width:100%;height:650px;background:#fcfdff;touch-action:none"></svg></div></div><div><h3 id="netActivityTitle">Selected component activity in cells</h3><div id="netclusterLegend" style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px"></div><label><input id="netFloating" type="checkbox">Floating top-3 cluster · 12 edges each</label><canvas id="netActivityMap" width="900" height="720" style="height:650px;width:100%;border:1px solid #ddd;touch-action:none"></canvas><div style="display:flex;align-items:center;gap:8px">0 <span style="display:inline-block;width:180px;height:12px;background:linear-gradient(to right,rgb(220,239,240),rgb(15,113,122))"></span> 1 · Mean normalized gene expression <button id="netActivityReset">Reset cell view</button></div><p id="netActivityInfo"></p><p id="netActivityCell" class="note">Click a cell for activity. Wheel: zoom; drag: pan.</p></div></div><p class="note">Scroll to zoom; drag a node to move it, or drag the background to pan. Click nodes/edges for details. Node positions persist across cluster changes during this page session; Reset node positions restores the initial layout. Edge strength: reference correlation × mean within-cell coactivity. Strongest 15 use DB type colors when annotated, otherwise dark blue. Additional DB context is faint; switching it on does not change expression support. Node color: mean expression [0,1]; size: detection fraction. Genes with no currently displayed edge are dimmed with a dashed outline by default; this is display filtering, not biological inactivity. DB overlay colors are annotations, not evidence of active causal regulation. This panel uses the explicitly selected cluster mean, independently of panorama stage/cell controls.</p>
+<div style="display:grid;grid-template-columns:1fr 2fr;gap:20px"><div><h3>cluster activity ranking</h3><div id="networkRanking" class="scroll"></div></div><div><h3>Strongest displayed expression edges</h3><div id="networkEdges" class="scroll"></div></div></div></section>
+</main><script>const DATA=__DATA__; const $=id=>document.getElementById(id);let selected=0;function draw(){drawGeneNetwork()}
+const esc=x=>String(x??'NA').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));const fmt=x=>x==null?'NA':typeof x==='number'?Number.isInteger(x)?x:x.toPrecision(4):String(x);
+function table(rows,keys){return '<table><tr>'+keys.map(k=>'<th>'+esc(k)+'</th>').join('')+'</tr>'+rows.map(r=>'<tr>'+keys.map(k=>'<td>'+esc(fmt(r[k]))+'</td>').join('')+'</tr>').join('')+'</table>'}
+function color(v){v=Math.max(0,Math.min(1,v));return `rgb(${Math.round(40+205*v)},${Math.round(70+130*v)},${Math.round(150-105*v)})`}
+let netSelected=-1,netLast=null;
+const netPositions={};
+function geneColor(v){v=Math.max(0,Math.min(1,v));return `rgb(${Math.round(220-205*v)},${Math.round(239-126*v)},${Math.round(240-118*v)})`}
+function initialGenePositions(n){return n.coordinates.map(p=>{const radius=Math.hypot(...p),f=radius>0?Math.pow(radius,-.25):1;return [600+490*p[0]*f,360+300*p[1]*f]})}
+function svgPoint(e){return new DOMPoint(e.clientX,e.clientY).matrixTransform($('geneNetwork').getScreenCTM().inverse())}
+
+function drawGeneNetwork(){
+ const n=DATA.gene_networks[selected];if(netSelected!==selected){netSelected=selected;$('geneNetwork').setAttribute('viewBox','0 0 1200 720')}
+ $('netCore').value=selected;const label=$('netRegion').value==='best'?n.best:$('netRegion').value,r=n.regions[label],svg=$('geneNetwork');
+ const joint=Math.max(0,Math.min(1,Number($('netJoint').value)||0));let ranked=n.edges.map((e,i)=>({...e,i,weight:r.weight[i],joint:r.joint[i]})).filter(e=>e.weight>0&&e.joint>=joint).sort((a,b)=>b.weight-a.weight||a.source-b.source||a.target-b.target);
+ const budget=$('netBudget').value==='all'?ranked.length:Number($('netBudget').value)*n.genes.length,shown=ranked.slice(0,budget),active=new Set(shown.map(e=>e.i)),top=new Set(shown.slice(0,15).map(e=>e.i)),max=shown[0]?.weight||1;
+ const degree=Array(n.genes.length).fill(0);$('networkSelection').textContent='Click an edge or gene to inspect it.';
+ const xy=netPositions[selected]??(netPositions[selected]=initialGenePositions(n));let shapes=['<defs><marker id="na" viewBox="0 0 10 10" refX="10" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0 L10,5 L0,10z" fill="context-stroke"/></marker></defs>'];
+ function line(e,style,tip,arrow=false,curve=false){degree[e.source]++;degree[e.target]++;let a=xy[e.source],b=xy[e.target],dx=b[0]-a[0],dy=b[1]-a[1],l=Math.hypot(dx,dy)||1,x=b[0]-dx/l*8,y=b[1]-dy/l*8;let d=curve?`M${a} Q${(a[0]+x)/2-dy*.12},${(a[1]+y)/2+dx*.12} ${x},${y}`:`M${a} L${x},${y}`;shapes.push(`<path data-source="${e.source}" data-target="${e.target}" data-detail="${esc(tip)}" style="cursor:pointer" d="${d}" fill="none" ${style} ${arrow?'marker-end="url(#na)"':''}><title>${esc(tip)}</title></path>`)}
+ if($('netBackbone').checked)n.edges.forEach((e,i)=>{if(e.backbone&&!active.has(i))line(e,'stroke="#bbc2ca" stroke-width="1" stroke-dasharray="5 5"',`${n.genes[e.source]} — ${n.genes[e.target]}: reference context only; r=${e.reference}; regional support=${r.weight[i]}`)});
+ const pairKey=e=>[e.source,e.target].sort((a,b)=>a-b).join(':');
+ const bioColor=e=>e.layer==='kinase'?'#dd8d32':e.layer==='reactome'?'#29936e':e.sign==='negative'?'#c94d61':'#9060c5';
+ const typed=new Map();for(const e of n.annotations){const key=pairKey(e);if(!typed.has(key))typed.set(key,[]);const group=typed.get(key);if(!group.some(x=>x.layer===e.layer&&x.sign===e.sign&&x.source===e.source&&x.target===e.target))group.push(e)}
+ const strongPairs=new Set(shown.filter(e=>top.has(e.i)).map(pairKey));
+ for(const e of [...shown].reverse()){
+  const ann=top.has(e.i)?(typed.get(pairKey(e))||[]):[],width=.7+4*Math.sqrt(e.weight/max),tip=`${n.genes[e.source]} — ${n.genes[e.target]}\nr=${e.reference.toPrecision(4)}; mean(p_i*p_j)=${r.support[e.i].toPrecision(4)}; weight=${e.weight.toPrecision(4)}; joint detection=${(100*e.joint).toFixed(1)}%`;
+  if(!ann.length)line(e,`data-role="expression" stroke="${top.has(e.i)?'#125fa4':'#a4c9e4'}" stroke-width="${width}" opacity="${top.has(e.i)?'.9':'.45'}"`,tip);
+  else ann.forEach((annotation,j)=>line(e,`data-role="strong-annotated" stroke="${bioColor(annotation)}" stroke-width="${width}" opacity=".9" ${ann.length>1?`stroke-dasharray="6 ${6*(ann.length-1)}" stroke-dashoffset="${-6*j}"`:''}`,tip+'\nDB: '+ann.map(x=>`${n.genes[x.source]} ${x.layer==='reactome'?'—':'→'} ${n.genes[x.target]} (${x.layer}, ${x.sign})`).join('; ')+'\nStrength is expression support; DB color is annotation, not causal activation.'));
+ }
+ // Additional annotations are context only; toggles never modify strong expression strokes.
+ if($('netBio').checked)n.annotations.filter(e=>!strongPairs.has(pairKey(e))&&($('netBioType').value==='all'||e.layer===$('netBioType').value)).forEach(e=>line(e,`data-role="annotation-context" stroke="${bioColor(e)}" stroke-width="1.4" opacity=".25"`,`${n.genes[e.source]} ${e.layer==='reactome'?'—':'→'} ${n.genes[e.target]} | ${e.layer} | ${e.sign}; database annotation only, not an activity score`,e.layer!=='reactome',true));
+ let labels=new Set(shown.slice(0,15).flatMap(e=>[e.source,e.target]));n.genes.forEach((g,i)=>{const isolated=degree[i]===0;if(isolated&&$('netIsolates').value==='hide')return;const faded=isolated&&$('netIsolates').value==='dim',tip=`${g} · cluster ${label}\nMean normalized expression: ${r.expression[i].toPrecision(4)}\nDetection: ${(100*r.coverage[i]).toFixed(1)}%\nDisplayed incident edges: ${degree[i]}\nReference incident edges: ${n.edges.filter(e=>e.source===i||e.target===i).length}${isolated?'\nNo edge is displayed under the current filters. This does not mean no expression or no reference connection.':''}`;let [x,y]=xy[i],radius=.7*(4+7*Math.sqrt(r.coverage[i]));shapes.push(`<circle data-node="${i}" data-detail="${esc(tip)}" style="cursor:pointer" opacity="${faded?.25:1}" stroke-dasharray="${isolated?'3 2':'none'}" cx="${x}" cy="${y}" r="${radius}" fill="${geneColor(r.expression[i])}" stroke="#20384a"><title>${esc(g)}; mean expression=${r.expression[i].toPrecision(4)}; detection=${(100*r.coverage[i]).toFixed(1)}%</title></circle>`);if($('netLabels').checked||labels.has(i))shapes.push(`<text pointer-events="none" opacity="${faded?.25:1}" x="${x+radius+3}" y="${y-4}" font-size="12" style="paint-order:stroke;stroke:white;stroke-width:3px">${esc(g)}</text>`)});svg.innerHTML=shapes.join('');
+ $('networkTitle').textContent=`${n.component} gene network · ${label==='all'?'All cells':'cluster '+label} · ${r.cells} cells`;
+ $('networkInfo').textContent=`${n.genes.length} genes; ${shown.length}/${n.edges.length} reference edges displayed; ${n.edges.length-shown.length} hidden (${n.edges.length-ranked.length} fail filter, ${ranked.length-shown.length} exceed budget). Strongest ${Math.min(15,shown.length)} emphasized. Score = reference r × mean(p_i p_j); joint detection ≥ ${joint}. Widths scaled to current maximum ${max.toPrecision(4)}; use table for absolute comparisons. Highest-activity cluster: ${n.best}.`;
+ $('networkRanking').innerHTML=table(Object.entries(n.regions).filter(([l])=>l!=='all').sort((a,b)=>b[1].activity-a[1].activity).map(([leiden,x])=>({leiden,cells:x.cells,activity:x.activity})),['leiden','cells','activity']);
+ $('networkEdges').innerHTML=table(shown.slice(0,30).map(e=>({source:n.genes[e.source],target:n.genes[e.target],reference:e.reference,coactivity:r.support[e.i],weight:e.weight,joint_detection:e.joint})),['source','target','reference','coactivity','weight','joint_detection']);
+ const isolated=degree.filter(d=>d===0).length;$('networkInfo').textContent+=` ${isolated} genes have no displayed edge; ${$('netIsolates').value==='hide'?isolated:0} genes hidden.`;
+ const legends=[['#125fa4','Top expression edge without DB annotation'],['#a4c9e4','Other selected expression edges'],['#9060c5','TF annotation'],['#c94d61','Negative TF annotation'],['#dd8d32','Kinase annotation'],['#29936e','Reactome annotation (undirected)']];if($('netBackbone').checked)legends.push(['#bbc2ca','Dashed: reference backbone only']);$('networkLegend').innerHTML=legends.map(([c,l])=>`<span style="display:inline-block;margin:6px"><b style="color:${c}">━━</b> ${esc(l)}</span>`).join('')+'<br><small>Thick colored lines: top expression-supported edges with DB annotation (always visible). Alternating colors: multiple annotations. These expression lines are undirected; DB direction is listed on click. Faint curves: additional DB context, not newly activated edges; arrows show DB direction. Node color: pale teal → dark teal mean expression; size: detection fraction.</small>';
+ drawNetworkActivity(label);paintSelector(label);
+ netLast={isolated,displayedNodes:n.genes.length-($('netIsolates').value==='hide'?isolated:0),component:n.component,region:label,shown:shown.length,total:n.edges.length,eligible:ranked.length,coordinates:xy,weights:shown.map(e=>e.weight)};
+}
+DATA.gene_networks.forEach((n,i)=>$('netCore').add(new Option(n.component,i)));Object.keys(DATA.gene_networks[0].regions).filter(l=>l!=='all').forEach(l=>$('netRegion').add(new Option('cluster '+l,l)));
+$('netCore').onchange=()=>{selected=Number($('netCore').value);draw()};for(const id of ['netRegion','netBudget','netJoint','netBackbone','netBio','netBioType','netIsolates','netLabels'])$(id).onchange=drawGeneNetwork;
+$('netBioType').onchange=()=>{$('netBio').checked=true;drawGeneNetwork()};
+$('netReset').onclick=()=>$('geneNetwork').setAttribute('viewBox','0 0 1200 720');let drag=null,downTarget=null,nodeDrag=null;
+$('netResetLayout').onclick=()=>{delete netPositions[selected];drawGeneNetwork()};
+$('geneNetwork').addEventListener('wheel',e=>{e.preventDefault();let v=e.currentTarget.getAttribute('viewBox').split(' ').map(Number),b=e.currentTarget.getBoundingClientRect(),u=(e.clientX-b.left)/b.width,w=(e.clientY-b.top)/b.height,f=e.deltaY>0?1.15:1/1.15;if(v[2]*f<100||v[2]*f>5000)return;e.currentTarget.setAttribute('viewBox',[v[0]+u*v[2]*(1-f),v[1]+w*v[3]*(1-f),v[2]*f,v[3]*f].join(' '))},{passive:false});
+$('geneNetwork').onpointerdown=e=>{downTarget=e.target.closest('[data-detail]');const node=e.target.closest('[data-node]');nodeDrag=node?{index:Number(node.dataset.node),start:svgPoint(e),position:[...netLast.coordinates[Number(node.dataset.node)]]}:null;drag=[e.clientX,e.clientY,...e.currentTarget.getAttribute('viewBox').split(' ').map(Number)];e.currentTarget.setPointerCapture(e.pointerId)};$('geneNetwork').onpointermove=e=>{if(!drag)return;if(nodeDrag){if(Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<4)return;const p=svgPoint(e);netPositions[selected][nodeDrag.index]=[nodeDrag.position[0]+p.x-nodeDrag.start.x,nodeDrag.position[1]+p.y-nodeDrag.start.y];drawGeneNetwork();return}let b=e.currentTarget.getBoundingClientRect();e.currentTarget.setAttribute('viewBox',[drag[2]-(e.clientX-drag[0])*drag[4]/b.width,drag[3]-(e.clientY-drag[1])*drag[5]/b.height,drag[4],drag[5]].join(' '))};$('geneNetwork').onpointerup=e=>{if(drag&&Math.hypot(e.clientX-drag[0],e.clientY-drag[1])<5&&downTarget&&$('netInspect').checked){$('networkSelection').textContent=downTarget.dataset.detail;document.querySelectorAll('#geneNetwork .inspected').forEach(x=>{x.classList.remove('inspected');x.style.filter=''});downTarget.classList.add('inspected');downTarget.style.filter='drop-shadow(0 0 3px #111)';window.featureProjection?.pickNetwork(downTarget,e)}drag=null;downTarget=null;nodeDrag=null};$('geneNetwork').onpointercancel=()=>{drag=null;downTarget=null;nodeDrag=null};
+
+let activityView={scale:1,x:0,y:0},activityPoints=[],activityLabel='all',activityDrag=null,floatingHits=[];
+function drawNetworkActivity(label){
+ activityLabel=label;if(window.featureProjection){window.featureProjection.draw(label);return}const cv=$('netActivityMap'),ctx=cv.getContext('2d');ctx.clearRect(0,0,900,720);
+ const xs=DATA.cells.map(c=>c.phate1),ys=DATA.cells.map(c=>c.phate2),xmin=Math.min(...xs),xmax=Math.max(...xs),ymin=Math.min(...ys),ymax=Math.max(...ys),scale=Math.min(820/(xmax-xmin||1),640/(ymax-ymin||1));
+ const floating=$('netFloating').checked;const basePoints=DATA.cells.map(c=>{const x=(c.phate1-(xmin+xmax)/2)*scale,y=-(c.phate2-(ymin+ymax)/2)*scale;return floating?[450+x*.88+y*.12,535+y*.40-x*.06]:[450+x,360+y]});
+ activityPoints=basePoints.map(p=>[p[0]*activityView.scale+activityView.x,p[1]*activityView.scale+activityView.y]);
+ if(floating){ctx.save();ctx.translate(activityView.x,activityView.y);ctx.scale(activityView.scale,activityView.scale);ctx.fillStyle='#f0f5f7';ctx.strokeStyle='#d4e0e5';ctx.beginPath();ctx.moveTo(45,420);ctx.lineTo(800,365);ctx.lineTo(865,640);ctx.lineTo(110,695);ctx.closePath();ctx.fill();ctx.stroke();ctx.restore();}
+ const rows=DATA.cells.map((c,i)=>i).filter(i=>label==='all'||String(DATA.cells[i].leiden)===label),keep=new Set(rows);
+ for(const foreground of [false,true])DATA.cells.forEach((c,i)=>{if(keep.has(i)!==foreground)return;ctx.fillStyle=foreground?geneColor(DATA.activity[i][selected]):'#e1e5eb';ctx.beginPath();ctx.arc(...activityPoints[i],foreground?2.8:1.4,0,Math.PI*2);ctx.fill()});
+ drawFloatingNetworks(ctx,basePoints,floating);
+ const vals=rows.map(i=>DATA.activity[i][selected]).sort((a,b)=>a-b),avg=vals.reduce((a,b)=>a+b,0)/vals.length;
+ $('netActivityTitle').textContent=`${DATA.cores[selected].component_id} activity · ${label==='all'?'All cells':'cluster '+label}`;
+ $('netActivityInfo').textContent=`${rows.length} selected cells; mean ${avg.toFixed(4)}; median ${((vals[Math.floor((vals.length-1)/2)]+vals[Math.floor(vals.length/2)])/2).toFixed(4)}. UMAP displayed with a mild tilt in floating mode (visual transform only); other cluster cells are gray. Fixed [0,1] scale; no per-cluster color rescaling.`;
+ $('netActivityCell').textContent='Click a cell for activity. Wheel: zoom; drag: pan. Gene network remains the cluster mean.';
+ window.netActivityState={component:selected,region:label,cells:rows.length,mean:avg};
+}
+function activityPixel(e){const b=$('netActivityMap').getBoundingClientRect();return [(e.clientX-b.left)*900/b.width,(e.clientY-b.top)*720/b.height]}
+$('netActivityReset').onclick=()=>{activityView={scale:1,x:0,y:0};drawNetworkActivity(activityLabel)};
+$('netActivityMap').addEventListener('wheel',e=>{e.preventDefault();const [x,y]=activityPixel(e),f=e.deltaY>0?1/1.15:1.15;if(activityView.scale*f<.5||activityView.scale*f>30)return;activityView={scale:activityView.scale*f,x:x+(activityView.x-x)*f,y:y+(activityView.y-y)*f};drawNetworkActivity(activityLabel)},{passive:false});
+$('netActivityMap').onpointerdown=e=>{activityDrag={p:activityPixel(e),view:{...activityView},moved:false};e.currentTarget.setPointerCapture(e.pointerId)};
+$('netActivityMap').onpointermove=e=>{if(!activityDrag)return;const p=activityPixel(e),dx=p[0]-activityDrag.p[0],dy=p[1]-activityDrag.p[1];if(Math.hypot(dx,dy)>4)activityDrag.moved=true;if(!activityDrag.moved)return;activityView={...activityDrag.view,x:activityDrag.view.x+dx,y:activityDrag.view.y+dy};drawNetworkActivity(activityLabel)};
+$('netActivityMap').onpointerup=e=>{if(activityDrag&&!activityDrag.moved){const p=activityPixel(e);const card=floatingHits.find(h=>p[0]>=h.x&&p[0]<=h.x+h.w&&p[1]>=h.y&&p[1]<=h.y+h.h);if(card){$('netRegion').value=card.label;drawGeneNetwork();activityDrag=null;return}let best=-1,dist=100;activityPoints.forEach((q,i)=>{if(activityLabel!=='all'&&String(DATA.cells[i].leiden)!==activityLabel)return;const d=(p[0]-q[0])**2+(p[1]-q[1])**2;if(d<dist){best=i;dist=d}});if(best>=0&&window.featureProjection){$('netActivityCell').textContent=window.featureProjection.cellDetail(best)}else if(best>=0)$('netActivityCell').textContent=`${DATA.cells[best].cell_id} · cluster ${DATA.cells[best].leiden} · ${DATA.cores[selected].component_id} activity ${DATA.activity[best][selected].toFixed(5)}`;}activityDrag=null};$('netActivityMap').onpointercancel=()=>activityDrag=null;
+
+function drawFloatingNetworks(ctx,points,enabled){
+ const n=DATA.gene_networks[selected],ranked=Object.entries(n.regions).filter(([l])=>l!=='all').sort((a,b)=>b[1].activity-a[1].activity||Number(a[0])-Number(b[0])),top3=ranked.slice(0,3),colors=['#7554ab','#267aa5','#c17839'];
+ $('netclusterLegend').innerHTML=ranked.slice().sort((a,b)=>Number(a[0])-Number(b[0])).map(([l,r])=>{const rank=top3.findIndex(x=>x[0]===l);return `<button data-leiden="${esc(l)}" title="cluster ${esc(l)}: mean activity ${r.activity.toFixed(4)}, n=${r.cells}" style="font-size:11px;padding:2px 6px;border:1px solid ${rank>=0?colors[rank]:'#ccd6dc'};background:${l===activityLabel?'#dcefea':'white'};color:${rank>=0?colors[rank]:'#536474'}">${esc(l)}${rank>=0?' ★':''}</button>`}).join('');
+ floatingHits=[];window.netFloatingState=[];if(!enabled)return;
+ ctx.save();ctx.translate(activityView.x,activityView.y);ctx.scale(activityView.scale,activityView.scale);
+ const joint=Math.max(0,Math.min(1,Number($('netJoint').value)||0));
+ top3.forEach(([label,r],rank)=>{
+  const edges=n.edges.map((e,i)=>({...e,i,weight:r.weight[i]})).filter(e=>e.weight>0&&r.joint[e.i]>=joint).sort((a,b)=>b.weight-a.weight||a.source-b.source||a.target-b.target).slice(0,12);
+  const vertices=[...new Set(edges.flatMap(e=>[e.source,e.target]))].sort((a,b)=>n.genes[a].localeCompare(n.genes[b]));
+  const rows=DATA.cells.map((c,i)=>i).filter(i=>String(DATA.cells[i].leiden)===label),anchor=rows.reduce((a,i)=>[a[0]+points[i][0]/rows.length,a[1]+points[i][1]/rows.length],[0,0]);
+  const x=12+rank*296,y=rank===1?20:45,w=284,h=292;
+  ctx.strokeStyle=colors[rank];ctx.globalAlpha=.45;ctx.setLineDash([4,5]);ctx.beginPath();ctx.moveTo(x+w/2,y+h);ctx.lineTo(...anchor);ctx.stroke();ctx.setLineDash([]);ctx.globalAlpha=1;
+  ctx.beginPath();ctx.arc(...anchor,9,0,2*Math.PI);ctx.stroke();ctx.font='bold 13px system-ui';ctx.fillStyle=colors[rank];ctx.fillText('L'+label,anchor[0]+12,anchor[1]-8);
+  ctx.shadowColor='#253c4c30';ctx.shadowBlur=15;ctx.shadowOffsetY=8;ctx.fillStyle='#ffffff';ctx.beginPath();ctx.roundRect(x,y,w,h,12);ctx.fill();ctx.shadowBlur=0;ctx.shadowOffsetY=0;ctx.strokeStyle=colors[rank];ctx.lineWidth=1;ctx.stroke();
+  ctx.fillStyle=colors[rank];ctx.font='bold 15px system-ui';ctx.fillText(`#${rank+1} cluster ${label} · ${n.component}`,x+12,y+23);ctx.fillStyle='#526575';ctx.font='11px system-ui';ctx.fillText(`mean ${r.activity.toFixed(3)} · n=${r.cells} · ${edges.length}/12 edges`,x+12,y+41);
+  const positions=new Map(vertices.map((v,j)=>{const angle=2*Math.PI*j/Math.max(1,vertices.length)-Math.PI/2;return [v,[x+w/2+76*Math.cos(angle),y+166+87*Math.sin(angle)]]}));
+  const max=edges[0]?.weight||1;
+  for(const e of edges){const a=positions.get(e.source),b=positions.get(e.target),ann=n.annotations.filter(t=>(t.source===e.source&&t.target===e.target)||(t.source===e.target&&t.target===e.source));ctx.strokeStyle=ann.length?(ann[0].layer==='reactome'?'#29936e':ann[0].layer==='kinase'?'#dd8d32':ann[0].sign==='negative'?'#c94d61':'#9060c5'):'#125fa4';ctx.globalAlpha=.65;ctx.lineWidth=.8+2.5*Math.sqrt(e.weight/max);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+  ctx.globalAlpha=1;ctx.lineWidth=1;
+  for(const v of vertices){const [px,py]=positions.get(v);ctx.fillStyle=geneColor(r.expression[v]);ctx.strokeStyle='#234a54';ctx.beginPath();ctx.arc(px,py,4,0,2*Math.PI);ctx.fill();ctx.stroke();const right=px>=x+w/2;ctx.font='10px system-ui';ctx.textAlign=right?'left':'right';ctx.fillStyle='#253d4b';ctx.fillText(n.genes[v],px+(right?7:-7),py+3)}ctx.textAlign='left';
+  if(!edges.length){ctx.fillStyle='#60747d';ctx.fillText('No edge passes current support filter',x+15,y+140)}
+  ctx.font='10px system-ui';ctx.fillStyle='#71828b';ctx.fillText('Click card → select cluster · visual height only',x+12,y+h-12);
+  floatingHits.push({label,x:x*activityView.scale+activityView.x,y:y*activityView.scale+activityView.y,w:w*activityView.scale,h:h*activityView.scale});
+  window.netFloatingState.push({leiden:label,activity:r.activity,edgeIndices:edges.map(e=>e.i),genes:vertices.map(v=>n.genes[v]),jointThreshold:joint});
+ });ctx.restore();
+}
+$('netFloating').onchange=()=>{activityView={scale:1,x:0,y:0};drawNetworkActivity(activityLabel)};
+$('netclusterLegend').onclick=e=>{const b=e.target.closest('[data-leiden]');if(b){$('netRegion').value=b.dataset.leiden;drawGeneNetwork()}};
+// Cell rows follow DATA.cells. Each core stores float32 columns in network gene order.
+window.featureProjection = (() => {
+  const map = $('netActivityMap');
+  const tools = document.createElement('div');
+  tools.innerHTML = '<label><input type="checkbox" id="featMulti"> Multi-select</label> <label><input type="checkbox" id="featZ" checked> Height by activity</label> <button id="featClear">Clear selection</button><div id="cameraControls"><label>Rotation <input id="azimuth" type="range" min="-180" max="180" value="-20" step="1"></label> <output id="angle"></output> · <label><input type="checkbox" id="guides" checked> Floor guides</label> <label>Z range <select id="zRange"><option value="fixed">0–1</option><option value="feature">Fit selected feature</option></select></label></div><div id="featList" aria-live="polite"></div>';
+  map.before(tools);
+  const picked = new Map(), columns = new Map();
+  let lastCore = selected, values, caption;
+  function core(k) {return {key:'c'+k,k,name:DATA.gene_networks[k].component}}
+  function update(item, additive) {
+    if (!additive) picked.clear();
+    if (additive && picked.has(item.key)) picked.delete(item.key);
+    else picked.set(item.key,item);
+    values=null;
+  }
+  function read(k) {
+    if (!columns.has(k)) {
+      const bytes=Uint8Array.from(atob(DATA.cell_p[k]),c=>c.charCodeAt(0));
+      columns.set(k,new Float32Array(bytes.buffer));
+    }
+    return columns.get(k);
+  }
+  function recalculate() {
+    const n=DATA.cells.length, result=new Float64Array(n);
+    const items=picked.size?[...picked.values()]:[core(selected)];
+    for(const item of items) {
+      const {k,a,b,w}=item;
+      if(a===undefined) {for(let i=0;i<n;i++)result[i]+=DATA.activity[i][k];continue}
+      const p=read(k);
+      for(let i=0;i<n;i++) result[i]+=b===undefined?p[a*n+i]:w*p[a*n+i]*p[b*n+i];
+    }
+    for(let i=0;i<n;i++) result[i]/=items.length;
+    caption=items.length===1?items[0].name:'Mean of '+items.length+' selections';
+    values=result;featureMax=Math.max(...result);
+    $('featList').replaceChildren();
+    for(const item of picked.values()) {
+      const chip=document.createElement('button');chip.textContent=item.name+' ×';chip.title='Remove selection';
+      chip.onclick=()=>{picked.delete(item.key);values=null;drawNetworkActivity(activityLabel)};
+      $('featList').append(chip);
+    }
+  }
+  function pickNetwork(el,event) {
+    const k=selected,net=DATA.gene_networks[k];let item;
+    if(el.hasAttribute('data-node')) {
+      const a=Number(el.dataset.node);item={key:k+'/g/'+a,k,a,name:net.genes[a]};
+    } else if(el.hasAttribute('data-source')) {
+      const [a,b]=[Number(el.dataset.source),Number(el.dataset.target)].sort((x,y)=>x-y);
+      const edge=net.edges.find(e=>Math.min(e.source,e.target)===a && Math.max(e.source,e.target)===b);
+      item={key:k+'/e/'+a+'/'+b,k,a,b,w:edge?.reference??1,name:net.genes[a]+' — '+net.genes[b]+(edge?'':' (coactivity)')};
+    } else return;
+    update(item,$('featMulti').checked||event.shiftKey);drawNetworkActivity(activityLabel);
+  }
+  // Preserve normal core navigation, including same-core clicks and Shift-click.
+  const xs=DATA.cells.map(c=>c.phate1), ys=DATA.cells.map(c=>c.phate2);
+  const xmin=Math.min(...xs), xmax=Math.max(...xs), ymin=Math.min(...ys), ymax=Math.max(...ys);
+  const extent=Math.max(xmax-xmin,ymax-ymin,1e-9);
+  const world=xs.map((x,i)=>[(2*x-xmin-xmax)/extent,(ymax+ymin-2*ys[i])/extent]);
+  const flatScale=Math.min(800/(xmax-xmin||1),620/(ymax-ymin||1))*extent/2;
+  const elevation=Math.PI/7, sinEl=Math.sin(elevation), cosEl=Math.cos(elevation);
+  let pinned=-1, orbit=null, frame=0, featureMax=1;
+  function angle(deg) {
+    const rounded=Math.round(deg);
+    $('azimuth').value=((rounded+180)%360+360)%360-180;
+  }
+  function refresh() {
+    if(!frame)frame=requestAnimationFrame(()=>{frame=0;drawNetworkActivity(activityLabel)});
+  }
+  function floor(ctx,project,cap) {
+    const point=(x,y,z=0)=>project(x,y,z);
+    function line(a,b){ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+    const corners=[[-1,-1],[1,-1],[1,1],[-1,1]];
+    ctx.fillStyle='#f2f6f8';ctx.beginPath();
+    corners.forEach(([x,y],i)=>{const p=point(x,y);if(i)ctx.lineTo(...p);else ctx.moveTo(...p)});
+    ctx.closePath();ctx.fill();ctx.strokeStyle='#cbd5da';
+    for(let v=-1;v<=1;v+=.25){line(point(v,-1),point(v,1));line(point(-1,v),point(1,v))}
+    const [x,y]=corners.reduce((a,b)=>point(...a)[0]<point(...b)[0]?a:b);
+    ctx.strokeStyle='#667981';line(point(x,y),point(x,y,cap));
+    ctx.fillStyle='#35454a';ctx.font='13px system-ui';ctx.textAlign='right';
+    for(const f of [0,.5,1]){
+      const [u,v]=point(x,y,cap*f);line([u-4,v],[u,v]);ctx.fillText(Number((cap*f).toPrecision(3)).toString(),u-7,v+4);
+    }
+    ctx.fillText('Z',point(x,y)[0]-7,point(x,y,cap)[1]-9);
+  }
+  function draw(label) {
+    if(selected!==lastCore){lastCore=selected;update(core(selected),$('featMulti').checked)}
+    if(!values)recalculate();
+    const ctx=map.getContext('2d'), height=$('featZ').checked, floating=$('netFloating').checked;
+    const view=activityView, rad=Number($('azimuth').value)*Math.PI/180;
+    const cs=Math.cos(rad),sn=Math.sin(rad);
+    const cap=$('zRange').value==='feature'&&featureMax>0?featureMax:1;
+    const project=(x,y,v=0)=>[450+265*(cs*x-sn*y),505+265*sinEl*(sn*x+cs*y)-275*v/cap];
+    const keep=DATA.cells.map(c=>label==='all'||String(c.leiden)===label);
+    if(pinned>=0&&!keep[pinned])pinned=-1;
+    const base=world.map(([x,y])=>height?project(x,y):floating?
+      [450+(x*.88+y*.12)*flatScale,500+(y*.40-x*.06)*flatScale]:[450+x*flatScale,360+y*flatScale]);
+    const z=i=>height&&keep[i]?values[i]:0;
+    activityPoints=base.map(([x,y],i)=>[x*view.scale+view.x,(y-275*z(i)/cap)*view.scale+view.y]);
+    ctx.clearRect(0,0,900,720);
+    const visible=[];
+    const order=Array.from(keep.keys());
+    if(height){
+      const depth=world.map(([x,y],i)=>265*cosEl*(sn*x+cs*y)+275*z(i)/cap*sinEl/cosEl);
+      order.sort((a,b)=>depth[a]-depth[b]);
+      ctx.save();ctx.translate(view.x,view.y);ctx.scale(view.scale,view.scale);floor(ctx,project,cap);
+      // Fixed floor bins keep guide identities stable during rotation.
+      const peaks=new Map();
+      for(let i=0;i<world.length;i++)if(keep[i]&&values[i]>0){
+        const [x,y]=world[i],bin=Math.floor((x+1)*3)+8*Math.floor((y+1)*3);
+        if(!peaks.has(bin)||values[i]>values[peaks.get(bin)])peaks.set(bin,i);
+      }
+      ctx.fillStyle='rgba(62,87,98,.10)';
+      for(let i=0;i<base.length;i++)if(keep[i])ctx.fillRect(base[i][0]-1,base[i][1]-1,2,2);
+      function guide(i,focus){
+        const [u,v]=base[i];ctx.strokeStyle=focus?'#a7491b':'rgba(43,99,118,.40)';
+        ctx.lineWidth=focus?2:1;ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(u,v-275*z(i)/cap);ctx.stroke();
+        ctx.beginPath();ctx.ellipse(u,v,focus?5:2.8,focus?2.6:1.5,0,0,2*Math.PI);ctx.stroke();
+      }
+      if($('guides').checked)for(const i of peaks.values())guide(i,false);
+      if(pinned>=0)guide(pinned,true);
+      ctx.restore();
+    }
+    for(const i of order){
+      const fg=keep[i];ctx.fillStyle=fg?geneColor(values[i]):'#e1e5eb';
+      ctx.beginPath();ctx.arc(...activityPoints[i],fg?2.8:1.4,0,2*Math.PI);ctx.fill();
+      if(fg)visible.push(values[i]);
+    }
+    if(height&&pinned>=0){
+      ctx.beginPath();ctx.strokeStyle='#a7491b';ctx.lineWidth=2;ctx.arc(...activityPoints[pinned],5,0,2*Math.PI);ctx.stroke();ctx.lineWidth=1;
+    }
+    drawFloatingNetworks(ctx,base,floating&&!height);
+    $('cameraControls').hidden=!height;$('angle').value=$('azimuth').value+'°';
+    $('netFloating').disabled=height;
+    const mean=visible.reduce((a,b)=>a+b,0)/visible.length;
+    $('netActivityTitle').textContent=caption+' · '+label;
+    $('netActivityInfo').textContent=visible.length+' cells · mean '+mean.toFixed(5)+'. Color uses [0,1]. Gene: p. Expression edge: r × pᵢ × pⱼ. DB-only pair: pᵢ × pⱼ. Core: mean p. Multiple selections: equal-weight mean.';
+    $('netActivityCell').textContent='Click a cell to inspect its score. Shift-click or enable Multi-select to add/remove features.';
+    if(height)$('netActivityInfo').textContent+=' Z: 0–'+Number(cap.toPrecision(3))+'. Drag to rotate; Shift-drag to pan. Guides mark the strongest cell per floor bin.';
+    if(pinned>=0)$('netActivityCell').textContent=detail(pinned);
+    window.netActivityState={component:selected,region:label,cells:visible.length,mean,azimuth:Number($('azimuth').value),zMax:cap};
+  }
+  $('featZ').onchange=()=>drawNetworkActivity(activityLabel);
+  $('featClear').onclick=()=>{picked.clear();values=null;drawNetworkActivity(activityLabel)};
+  map.nextElementSibling.childNodes.forEach(n=>{if(n.nodeType===3)n.textContent=n.textContent.replace('Mean normalized gene expression','Selected intensity')});
+  const panDown=map.onpointerdown,panMove=map.onpointermove,panUp=map.onpointerup;
+  map.onpointerdown=e=>{
+    orbit=$('featZ').checked&&!e.shiftKey?{x:e.clientX,y:e.clientY,a:Number($('azimuth').value),moved:false}:null;
+    panDown.call(map,e);
+  };
+  map.onpointermove=e=>{
+    if(!orbit)return panMove.call(map,e);
+    if(Math.hypot(e.clientX-orbit.x,e.clientY-orbit.y)>4)orbit.moved=true;
+    if(orbit.moved){activityDrag.moved=true;angle(orbit.a+(e.clientX-orbit.x)*.5);refresh()}
+  };
+  map.onpointerup=e=>{orbit=null;panUp.call(map,e)};
+  map.onpointercancel=()=>{orbit=null;activityDrag=null};
+  $('azimuth').oninput=refresh;$('guides').onchange=refresh;$('zRange').onchange=refresh;
+  const reset=$('netActivityReset').onclick;
+  $('netActivityReset').onclick=()=>{angle(-20);pinned=-1;reset()};
+  const detail=i=>DATA.cells[i].cell_id+' · '+DATA.cells[i].leiden+' · '+caption+' = '+values[i].toFixed(5);
+  return {draw,pickNetwork,cellDetail:i=>{pinned=i;refresh();return detail(i)}};
+})();
+
+const {labels,ids,colors}=DATA;
+const axes=['phate1','phate2'].map(key=>{const v=DATA.cells.map(c=>c[key]);return [Math.min(...v),Math.max(...v)]});
+const scale=Math.min(710/(axes[0][1]-axes[0][0]),300/(axes[1][1]-axes[1][0]));
+const points=DATA.cells.map(c=>[370+scale*(c.phate1-(axes[0][1]+axes[0][0])/2),165-scale*(c.phate2-(axes[1][1]+axes[1][0])/2),c.leiden]);
+function choose(id){$('netRegion').value=id;draw()}
+function paintSelector(label){const ctx=$('selector').getContext('2d');ctx.clearRect(0,0,740,330);for(const [x,y,id] of points){ctx.fillStyle=label==='all'||id===label?colors[ids.indexOf(id)]:'#ddd';ctx.fillRect(x,y,2,2)}for(const b of $('clusterButtons').children)b.setAttribute('aria-pressed',String(b.value===label))}
+$('selector').onclick=e=>{const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)*740/b.width,y=(e.clientY-b.top)*330/b.height;let best=100,id='all';for(const [px,py,l] of points){const d=(x-px)**2+(y-py)**2;if(d<best){best=d;id=l}}choose(id)};
+['All cells',...labels].forEach((name,i)=>{const b=document.createElement('button');b.value=i?ids[i-1]:'all';b.textContent=i?i+' · '+name+' ('+b.value+')':name;if(i)b.style.setProperty('--cluster-color',colors[i-1]);b.onclick=()=>choose(b.value);$('clusterButtons').append(b)});
+$('netRegion').value='all';draw();</script><style>
+main {max-width:1600px;margin:auto;padding:clamp(12px,2vw,28px)}
+.cluster-picker {text-align:center;margin:0 auto 18px;padding:clamp(18px,3vw,36px)}
+.cluster-picker h1 {font-size:clamp(23px,3vw,32px);line-height:1.2}
+.cluster-picker h2 {margin:18px 0 4px}
+.cluster-picker p {margin:0 0 14px;color:#506376;line-height:1.5}
+#selector {display:block;margin:0 auto;background:white}
+#clusterButtons {display:flex;flex-wrap:wrap;justify-content:center;gap:8px 10px;margin:18px auto 0}
+#clusterButtons button {display:inline-flex;align-items:center;gap:7px;min-height:38px;padding:7px 13px;border:1px solid #bdcbd2;border-radius:20px;background:white;color:#253b4c}
+#clusterButtons button:not([value="all"])::before {content:"";width:9px;height:9px;border-radius:50%;background:var(--cluster-color);box-shadow:0 0 0 1px #ffffff99}
+#clusterButtons button:hover {border-color:#246874}
+#clusterButtons button[aria-pressed="true"] {background:#174e56;color:white;border-color:#174e56}
+#clusterButtons button:focus-visible {outline:3px solid #3079ad;outline-offset:2px}
+</style></html>

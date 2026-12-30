@@ -1,0 +1,14 @@
+*
+!*/
+!*.py
+!*.R
+!*.sh
+!*.html.in
+!README.md
+!LICENSE
+!requirements.txt
+!.gitignore
+.git/
+.venv/
+__pycache__/
+data/

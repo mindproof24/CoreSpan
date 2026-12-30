@@ -1,0 +1,7 @@
+a=commandArgs(TRUE)
+.libPaths(c(a[1],.libPaths()))
+library(dynamicTreeCut)
+d=as.matrix(read.csv(a[2],header=FALSE))
+h=hclust(as.dist(d),method='average')
+z=cutreeDynamic(dendro=h,distM=d,deepSplit=2,pamRespectsDendro=FALSE,minClusterSize=10,verbose=0)
+write.table(z,a[3],row.names=FALSE,col.names=FALSE)
