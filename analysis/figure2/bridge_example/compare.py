@@ -17,9 +17,13 @@ groups = np.repeat(list('ABC'), 5)
 pairs = list(combinations(range(15), 2))
 truth = {(i,j) for i,j in pairs if groups[i] == groups[j]}
 
+# This tolerance applies only to the constructed S2 examples.
+ZERO_ATOL = 1e-12
+
+
 def expression(dense, bridge):
     # Structural labels are fixed before introducing cross-group correlations.
-    target = np.where(groups[:,None] == groups[None,:], .60, -.02)
+    target = np.where(groups[:,None] == groups[None,:], .60, 0.0)
     np.fill_diagonal(target, 1.)
     if dense:
         target[:5,5:10] = target[5:10,:5] = .36
@@ -30,11 +34,13 @@ def expression(dense, bridge):
     basis, _ = np.linalg.qr(noise - noise.mean(axis=0))
     values = basis @ np.linalg.cholesky(target).T
     values = (values-values.min()) / np.ptp(values)
-    np.testing.assert_allclose(np.corrcoef(values.T),target,atol=1e-12)
+    np.testing.assert_allclose(np.corrcoef(values.T),target,rtol=0,atol=ZERO_ATOL)
     return pd.DataFrame(values, columns=genes)
 
 def compare(case, data):
     corr = data.corr().to_numpy()
+    # Suppress rounding residuals after CSV round-trip before either method runs.
+    corr[np.abs(corr) < ZERO_ATOL] = 0.0
     graph = np.maximum(corr,0)
     np.fill_diagonal(graph,0)
     records = pd.DataFrame([dict(source=genes[i],target=genes[j],
@@ -64,4 +70,9 @@ if __name__ == '__main__':
         results.extend(rows)
     summary = pd.DataFrame(results).round(6)
     print(summary.to_string(index=False))
+    expected_fp = {"dense_cross": (0, 25), "weak_bridge": (25, 25), "single_cross": (1, 0)}
+    for case, expected in expected_fp.items():
+        scores = summary[summary.case == case].set_index("method").loc[["CoreSpan", "Average linkage"]]
+        np.testing.assert_array_equal(scores.TP, [30, 30])
+        np.testing.assert_array_equal(scores.FP, expected)
     summary.to_csv(OUT/'summary.csv',index=False)

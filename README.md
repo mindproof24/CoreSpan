@@ -117,7 +117,7 @@ python analysis/figure2/reproduce.py
 python analysis/figure2/bridge_example/compare.py
 ```
 
-The first command generates a deterministic 20-cell example with the illustrated target correlations. It reproduces the two five-gene components at 0.64 and 0.54 and their merger at 0.20. This is a reconstruction. The original cell matrix was unavailable. Optional `--digitize` requires the original 3780 × 3288 artwork at `figures/Figure_2.png`. The second command compares CoreSpan with average linkage on three constructed graphs and writes pair tables and a summary CSV.
+The first command generates a deterministic 20-cell example with the illustrated target correlations. It reproduces the two five-gene components at 0.64 and 0.54 and their merger at 0.20. This is a reconstruction. The original cell matrix was unavailable. Optional `--digitize` requires the original 3780 × 3288 artwork at `figures/Figure_2.png`. The second command compares CoreSpan with average linkage on three constructed graphs and writes pair tables and a summary CSV. In these S2 examples only, unspecified cross-module correlations are set to zero. Both methods treat absolute sample correlations below 1e-12 as zero before graph construction to suppress rounding errors.
 
 ## Manuscript code map
 
