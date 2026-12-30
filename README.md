@@ -1,44 +1,114 @@
 # CoreSpan
 
-CoreSpan selects disjoint gene components that persist across co-expression thresholds. It uses a maximum spanning forest to build the hierarchy, then returns the positive edges of the input graph within each selected component, with their original weights.
+**Explore gene co-expression networks on your UMAP.** Turn an AnnData file into a standalone HTML atlas. Select a cluster, click a gene or edge and inspect its activity in 2D or 3D.
 
-This repository contains the analysis code and an offline UMAP viewer. Study data, intermediate matrices, generated figures and manuscripts are excluded.
+![G07 mouse hippocampus showing the C1 gene network on the left and a 3D UMAP with the selected CA1 cells in teal on the right](docs/g07-atlas.png)
 
-## Try the viewer
+*Mouse hippocampus, G07. Selecting CA1 pyramidal cells (cluster 27, 2,360 cells) shows the C1 network and its activity over the UMAP. The demo below uses simulated data.*
 
-Run from the repository root in a Python 3.12 environment.
+[Try the demo](#try-the-demo) · [Use your own AnnData](#use-your-own-anndata) · [Find a figure](#manuscript-code-map)
+
+## Try the demo
+
+From a terminal with Python 3.12 and Git installed, run:
 
 ```bash
+git clone https://github.com/mindproof24/CoreSpan.git
+cd CoreSpan
 python -m pip install -r requirements.txt
 python example.py
 ```
 
-Open `example.html` locally. Click a cluster on the map or use a cluster button. Select a gene or edge to see its activity across cells. Toggle **Height by activity** for a 3D view. The demo generates simulated counts and illustrative coordinates without downloading any data.
+Open the printed file address in a browser. The demo generates `example.html` locally using simulated counts and illustrative coordinates. No study data or server is required.
+
+1. Select a cluster on the map or use a cluster button. Switch components with **Core**.
+2. Click a gene to map scaled expression, or an edge to map the product of the two scaled expression values weighted by the reference correlation.
+3. Toggle **Height by activity** to switch between 2D and 3D. Use **Multi-select** to inspect several features together.
 
 ## Use your own AnnData
+
+Run the commands below from the repository root. Replace `sample.h5ad` with your input path.
+
+| Input | What CoreSpan expects | How to specify it |
+| --- | --- | --- |
+| Raw counts | Nonnegative integers in a layer or in X | `--counts counts` for `adata.layers["counts"]`, or `--counts X` |
+| Clusters | One label per cell in an observation column | `--cluster-key leiden` or your column name |
+| Embedding | Two finite coordinates per cell | `adata.obsm["X_umap"]` |
+| Genes | Unique gene names | `adata.var_names` |
+
+**Check the input** without computing a gene–gene matrix:
+
+```bash
+python corespan_atlas.py sample.h5ad --counts counts --cluster-key leiden --check
+```
+
+**Build the atlas** and open the printed file address in your browser:
 
 ```bash
 python corespan_atlas.py sample.h5ad atlas.html --counts counts --cluster-key leiden
 ```
 
-Supply nonnegative integer counts in the named layer (or use `--counts X`), unique gene names, complete cluster labels in `obs`, and two coordinates per cell in `obsm["X_umap"]`. The exporter embeds the supplied cell identifiers and expression-derived scores in the HTML. Review them before sharing.
+The check validates the input format. Component discovery also requires sufficient variation and an eligible group of genes. The HTML contains cell identifiers and expression-derived scores. Review these before sharing.
 
-The CLI normalizes each cell to 10,000 counts, applies log1p and builds the union of the top 50 positive Pearson neighbours per gene. The independent size limits default to 10–30 genes. Set `--min-genes 5 --max-genes 50` to change them. Dense matrices require memory proportional to cells × genes and genes squared. Start with a targeted panel.
+### Python or Spyder
 
-To inspect selected genes and edges in Python:
+Run from the cloned repository, or add its directory to your Python path. If you already have an AnnData object, pass it directly to `build_atlas`.
 
 ```python
 import anndata as ad
-from corespan_atlas import prepare_counts, export_atlas
+from corespan_atlas import build_atlas
 
-a = ad.read_h5ad("sample.h5ad")
-result = prepare_counts(a, a.layers["counts"], "leiden", 10, 30)
+adata = ad.read_h5ad("sample.h5ad")
+result = build_atlas(adata, "atlas.html", counts="counts", cluster_key="leiden")
+
 for name, core in result.uns["cores"].items():
-    print(name, core["genes"], core["edges"].shape)
-export_atlas(result, "atlas.html")
+    print(name, len(core["genes"]), "genes,", len(core["edges"]), "edges")
 ```
 
-Each edge row contains two zero-based indices into the component's gene list and a reference correlation. To export a prepared object directly, omit `--counts` and provide scaled expression in [0, 1], `obs["cluster"]`, `obsm["X_umap"]`, `uns["cluster_labels"]` and `uns["cores"]` as above.
+<details>
+<summary>Where are my counts, cluster labels and coordinates?</summary>
+
+```python
+print(adata.shape)
+print(list(adata.layers))
+print(list(adata.obs.columns))
+print(list(adata.obsm))
+```
+
+If your raw counts are in X and cell types are in `adata.obs["cell_type"]`, use `counts="X", cluster_key="cell_type"`. Use a raw count layer when X is already normalized. The cluster labels `all` and `best` are reserved.
+
+</details>
+
+<details>
+<summary>How do I compute a missing UMAP and Leiden clusters with Scanpy?</summary>
+
+This optional example starts with raw counts in X. Install the additional packages with `python -m pip install scanpy leidenalg igraph`. It uses up to 2,000 highly variable genes as an example panel for large datasets. Panel selection changes the genes available for discovery and the normalization totals.
+
+```python
+import scanpy as sc
+
+a = sc.read_h5ad("sample.h5ad")
+a.layers["counts"] = a.X.copy()
+sc.pp.normalize_total(a, target_sum=1e4)
+sc.pp.log1p(a)
+sc.pp.highly_variable_genes(a, n_top_genes=min(2000, a.n_vars))
+a = a[:, a.var["highly_variable"]].copy()
+sc.pp.pca(a)
+sc.pp.neighbors(a)
+sc.tl.umap(a)
+sc.tl.leiden(a, key_added="leiden")
+a.write_h5ad("prepared.h5ad")
+```
+
+Use `prepared.h5ad` in the check and build commands above.
+
+</details>
+
+### How discovery works
+
+The CLI normalizes each cell to 10,000 counts, applies log1p and builds the union of the top 50 positive Pearson neighbours per gene. CoreSpan uses a maximum spanning forest to identify disjoint components that persist across thresholds and returns their original within-component graph edges. The independent size limits default to 10–30 genes. Use `--min-genes 5 --max-genes 50` to change them.
+
+Dense arrays scale with cells × genes and genes squared. Start with a targeted panel. To reopen an already prepared CoreSpan AnnData file, omit `--counts`. The exporter expects scaled expression in [0, 1], `obs["cluster"]`, `obsm["X_umap"]`, `uns["cluster_labels"]` and `uns["cores"]`. Each edge row contains two zero-based indices into the component gene list and a reference correlation.
 
 ## Synthetic examples
 

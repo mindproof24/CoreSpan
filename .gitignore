@@ -12,3 +12,4 @@
 .venv/
 __pycache__/
 data/
+!/docs/g07-atlas.png

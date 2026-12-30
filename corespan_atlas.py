@@ -10,18 +10,39 @@ from scipy import sparse
 from atlas.export_atlas import export_atlas
 
 
-def prepare_counts(adata, counts, cluster_key, min_genes, max_genes):
-    if "X_umap" not in adata.obsm:
-        raise ValueError("Supply a two-dimensional embedding in obsm['X_umap'].")
+def _counts(adata, key):
+    if key == "X":
+        return adata.X
+    if key not in adata.layers:
+        raise ValueError(f"Missing counts layer {key!r}. Available layers: {list(adata.layers)}. "
+                         "Use --counts X if X contains raw counts.")
+    return adata.layers[key]
+
+
+def validate_counts(adata, counts, cluster_key="leiden", min_genes=10, max_genes=30):
+    """Validate the discovery inputs without building dense pairwise matrices."""
+    coords = adata.obsm.get("X_umap")
+    if coords is None or coords.shape != (adata.n_obs, 2) or not np.isfinite(np.asarray(coords)).all():
+        raise ValueError("Supply two finite coordinates per cell in obsm['X_umap'].")
     if not adata.var_names.is_unique:
         raise ValueError("Gene names must be unique.")
-    if cluster_key not in adata.obs or adata.obs[cluster_key].isna().any():
-        raise ValueError(f"Supply complete cluster labels in obs[{cluster_key!r}].")
-    if not 2 <= min_genes <= max_genes:
-        raise ValueError("Expected 2 <= min_genes <= max_genes.")
+    if cluster_key not in adata.obs:
+        raise ValueError(f"Missing cluster column {cluster_key!r}. Available columns: {list(adata.obs)}")
+    labels = adata.obs[cluster_key]
+    if labels.isna().any() or labels.astype(str).isin(["all", "best", ""]).any():
+        raise ValueError("Provide complete labels. 'all' and 'best' are reserved cluster IDs.")
+    if not 2 <= min_genes <= max_genes or adata.n_vars < min_genes:
+        raise ValueError("Require 2 <= min_genes <= max_genes and enough input genes for min_genes.")
+    if counts is None or counts.shape != adata.shape:
+        raise ValueError("Counts must match the AnnData dimensions.")
+    values = counts.data if sparse.issparse(counts) else np.asarray(counts)
+    if not np.isfinite(values).all() or (values < 0).any() or (values != np.floor(values)).any():
+        raise ValueError("Discovery requires raw nonnegative integer counts. Check --counts.")
+
+
+def prepare_counts(adata, counts, cluster_key, min_genes, max_genes):
+    validate_counts(adata, counts, cluster_key, min_genes, max_genes)
     counts = counts.toarray() if sparse.issparse(counts) else np.asarray(counts)
-    if not np.isfinite(counts).all() or (counts < 0).any() or (counts != np.floor(counts)).any():
-        raise ValueError("Discovery requires nonnegative integer counts.")
     # Normalize across the complete supplied panel before removing constant genes.
     totals = counts.sum(axis=1, dtype=float)[:, None]
     expr = np.log1p(np.divide(counts * 1e4, totals, out=np.zeros(counts.shape), where=totals > 0))
@@ -64,23 +85,49 @@ def prepare_counts(adata, counts, cluster_key, min_genes, max_genes):
     return prepared
 
 
+def build_atlas(adata, output="atlas.html", *, counts="counts", cluster_key="leiden",
+                min_genes=10, max_genes=30, title="CoreSpan network atlas"):
+    """Discover components, write a standalone HTML and return the prepared AnnData."""
+    result = prepare_counts(adata, _counts(adata, counts), cluster_key, min_genes, max_genes)
+    export_atlas(result, output, title)
+    return result
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input")
-    parser.add_argument("output")
+    parser.add_argument("output", nargs="?", help="Destination HTML file")
+    parser.add_argument("--check", action="store_true", help="Check raw-count inputs without fitting")
     parser.add_argument("--counts", metavar="X_OR_LAYER", help="Discover cores using X or a named raw-count layer")
     parser.add_argument("--cluster-key", default="leiden")
     parser.add_argument("--min-genes", type=int, default=10)
     parser.add_argument("--max-genes", type=int, default=30)
     parser.add_argument("--title", default="Network atlas")
     args = parser.parse_args()
+    if args.check and not args.counts:
+        parser.error("Specify --counts X or --counts LAYER for --check.")
+    if not args.check and not args.output:
+        parser.error("Provide an output path, e.g. atlas.html.")
+    if args.output and Path(args.input).resolve() == Path(args.output).resolve():
+        parser.error("Choose an output path different from the input.")
     obj = ad.read_h5ad(args.input)
-    if args.counts:
-        counts = obj.X if args.counts == "X" else obj.layers[args.counts]
-        obj = prepare_counts(obj, counts, args.cluster_key, args.min_genes, args.max_genes)
-    elif "cores" not in obj.uns:
-        parser.error("For discovery, specify --counts X or --counts LAYER and --cluster-key COLUMN.")
-    export_atlas(obj, args.output, args.title)
+    try:
+        if args.check:
+            validate_counts(obj, _counts(obj, args.counts), args.cluster_key, args.min_genes, args.max_genes)
+            print(f"Input OK: {obj.n_obs:,} cells, {obj.n_vars:,} genes, "
+                  f"{obj.obs[args.cluster_key].nunique()} clusters, 2D UMAP.")
+            return
+        if args.counts:
+            result = build_atlas(obj, args.output, counts=args.counts, cluster_key=args.cluster_key,
+                                 min_genes=args.min_genes, max_genes=args.max_genes, title=args.title)
+        elif "cores" in obj.uns:
+            result = obj
+            export_atlas(obj, args.output, args.title)
+        else:
+            parser.error("For discovery, specify --counts X or --counts LAYER and --cluster-key COLUMN.")
+    except ValueError as exc:
+        parser.error(str(exc))
+    print(f"Saved {len(result.uns['cores'])} components. Open {Path(args.output).resolve().as_uri()}")
 
 
 if __name__ == "__main__":

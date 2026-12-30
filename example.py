@@ -2,7 +2,7 @@
 from pathlib import Path
 import anndata as ad
 import numpy as np
-from corespan_atlas import prepare_counts, export_atlas
+from corespan_atlas import build_atlas
 
 
 def main():
@@ -16,13 +16,13 @@ def main():
     adata.obs["cluster"] = labels.astype(str)
     centres = np.array([[0, 0], [4, 0], [2, 3]])
     adata.obsm["X_umap"] = centres[labels] + rng.normal(0, .5, (len(labels), 2))
-    result = prepare_counts(adata, adata.X, "cluster", 5, 15)
+    target = Path("example.html")
+    result = build_atlas(adata, target, counts="X", cluster_key="cluster",
+                         min_genes=5, max_genes=15, title="CoreSpan · simulated panel")
     cores = result.uns["cores"]
     for key, core in cores.items():
         print(key, len(core["genes"]), "genes,", len(core["edges"]), "edges")
-    target = Path("example.html")
-    export_atlas(result, target, "CoreSpan · simulated panel")
-    print(target.resolve())
+    print("Open", target.resolve().as_uri())
 
 
 if __name__ == "__main__":
