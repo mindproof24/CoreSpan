@@ -121,13 +121,15 @@ The first command generates a deterministic 20-cell example with the illustrated
 
 ## Manuscript code map
 
+**[Figure workflows and execution order](docs/figure-workflows.md)** · [1 + S1](docs/figure-workflows.md#figure-1) · [2 + S2](docs/figure-workflows.md#figure-2) · [3 + S3](docs/figure-workflows.md#figure-3) · [4](docs/figure-workflows.md#figure-4) · [5 + S4](docs/figure-workflows.md#figure-5)
+
 | Analysis | Source |
 | --- | --- |
 | Graph hierarchy and component selection | [Kruskal hierarchy](analysis/expression_hierarchy_atlas/hierarchy_algorithms.py), [component scoring and selection](analysis/expression_hierarchy_atlas/mergeon_core_atlas/core_components.py) |
 | Figure 1 and S1, mouse hippocampus | [Spatial analysis and G07 plots](analysis/hippocampus_mergeon_spatial) |
 | Figure 2 and S2 | [Synthetic examples](analysis/figure2) |
 | Figure 3 and Table S1, human intestine | [Xenium analyses](analysis/intestine_xenium_johnson2026/benchmark/SmoothieVSmergeon_hdWGCNA/xenium), including `full_correlation/k_sensitivity.py` and `top2/performance_report/code/build_report.py` |
-| Figure S3 | [Network renderer](figures/render_s3.py) |
+| Figure S3 | [Build the shared Figure 3I / S3 edge table](figures/build_s3_edges.py), [render S3](figures/render_s3.py) |
 | Figure 4, within-day sample holdout | [Benchmark](analysis/gse168323_sample_benchmark/da_benchmark.py), [plot](analysis/gse168323_sample_benchmark/da_figure4.py) |
 | Figure 5 and S4, pooled dopaminergic neurons | [Trajectory, sample-weighted activity and network plots](analysis/gse168323_sample_benchmark/dopa_all) |
 
@@ -138,8 +140,8 @@ Some historical filenames and internal method keys retain the working name Merge
 The requirements file covers the atlas and synthetic examples. Study scripts require additional dependencies and prepared inputs. Full regeneration from raw downloads has not been verified.
 
 - [10x Genomics mouse brain Xenium](https://www.10xgenomics.com/datasets/fresh-frozen-mouse-brain-replicates-1-standard), replicate 1. The G07 scripts use a prepared `full_spatial_inventory/full_raw_genes.h5ad` and cluster assignments. The S1 plot requires the G07 activity, normalization and atlas outputs.
-- [Human intestinal Xenium](https://doi.org/10.5281/zenodo.15838935). The benchmark expects prepared `official_results/d54` and `d57` inputs including counts, cells and module files. Figure 3I and S3 also require `figures/Figure_S3_network_edges.csv.gz`. These derived inputs are excluded. Comparators use Smoothie, hdWGCNA and CS-CORE.
-- [GSE168323](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE168323) and [author annotations](https://doi.org/10.5281/zenodo.13765496). Prepare `data/GSE168323/GSE168323.h5ad` with sparse counts, gene symbols and observation columns day, sample, protocol, n_genes and n_counts. Supply `GSE168323_author_labels.csv.gz` in the same directory, indexed by matching cell IDs with column `label` from annotation_Fiorenzano. Both analyses use the author label `Dopamine neurons`.
+- [Human intestinal Xenium](https://doi.org/10.5281/zenodo.15838935). Start with [prepare_xenium.py](analysis/intestine_xenium_johnson2026/benchmark/prepare_xenium.py) to build section inputs. Follow the [Figure 3 workflow](docs/figure-workflows.md#figure-3) through the hdWGCNA and Smoothie comparison, ranking, shared edge export and rendering.
+- [GSE168323](https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GSE168323) and [author annotations](https://doi.org/10.5281/zenodo.13765496). Prepare `data/GSE168323/GSE168323.h5ad` with sparse counts, gene symbols and observation columns day, sample, protocol, n_genes and n_counts. Supply `GSE168323_author_labels.csv.gz` in the same directory, indexed by matching cell IDs in the first column. Include both `label` (from `annotation_Fiorenzano`) and `day` (numeric culture day, e.g. 30 or 60, matching the H5AD). Figure 4 checks the union of train and test cell IDs against these day-specific labels. Both analyses use the author label `Dopamine neurons`.
 
 ### Figures 4 and 5
 

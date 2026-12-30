@@ -13,3 +13,4 @@
 __pycache__/
 data/
 !/docs/g07-atlas.png
+!/docs/figure-workflows.md
