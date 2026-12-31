@@ -7,7 +7,7 @@ import anndata as ad
 import numpy as np
 from scipy import sparse
 
-from atlas.annotations import attach_annotations
+from atlas.annotations import BUNDLES, attach_annotations
 from atlas.export_atlas import export_atlas
 
 
@@ -106,9 +106,9 @@ def main():
     parser.add_argument("--min-genes", type=int, default=10)
     parser.add_argument("--max-genes", type=int, default=30)
     parser.add_argument("--title", default="Network atlas")
-    parser.add_argument("--interactions", help="reactome for bundled human pairs, or a CSV[.gz] path")
+    parser.add_argument("--interactions", help="human (both layers), collectri, reactome, or a CSV[.gz] path")
     args = parser.parse_args()
-    if args.interactions and args.interactions != "reactome" and args.output and Path(args.interactions).resolve() == Path(args.output).resolve():
+    if args.interactions and args.interactions not in BUNDLES and args.output and Path(args.interactions).resolve() == Path(args.output).resolve():
         parser.error("Choose an output path different from the interaction table.")
     if args.check and not args.counts:
         parser.error("Specify --counts X or --counts LAYER for --check.")

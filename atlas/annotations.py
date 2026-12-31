@@ -6,10 +6,16 @@ import pandas as pd
 REACTOME = Path(__file__).with_name("resources") / "reactome_human.csv.gz"
 
 
+COLLECTRI = REACTOME.with_name("collectri_human.csv.gz")
+BUNDLES = {"reactome": (REACTOME,), "collectri": (COLLECTRI,),
+           "human": (COLLECTRI, REACTOME)}
+
+
 def attach_annotations(adata, interactions):
     """Replace annotations in place using exact, case-sensitive gene symbols."""
-    path = REACTOME if interactions == "reactome" else interactions
-    table = pd.read_csv(path, dtype=str, keep_default_na=False)
+    paths = BUNDLES.get(interactions, (interactions,))
+    table = pd.concat([pd.read_csv(path, dtype=str, keep_default_na=False)
+                       for path in paths], ignore_index=True)
     if not {"source", "target", "layer"} <= set(table):
         raise ValueError("Expected source, target and layer columns in interaction CSV")
     if not table.layer.isin(["reactome", "tf", "kinase"]).all():

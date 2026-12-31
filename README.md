@@ -106,13 +106,15 @@ Use `prepared.h5ad` in the check and build commands above.
 
 ### Optional human interaction overlays
 
-For human gene symbols, add the bundled [Reactome subset](atlas/resources/README.md) offline:
+For human gene symbols, add the bundled [CollecTRI and Reactome subsets](atlas/resources/README.md) offline:
 
 ```bash
-python corespan_atlas.py sample.h5ad atlas.html --counts counts --cluster-key leiden --interactions reactome
+python corespan_atlas.py sample.h5ad atlas.html --counts counts --cluster-key leiden --interactions human
 ```
 
-In Python, pass `interactions="reactome"` to `build_atlas`. Open **Additional DB context (faint)** to see annotations outside the top 15 displayed expression edges. The command reports the number of matches. Check gene symbols and capitalization if it returns zero.
+In Python, pass `interactions="human"` to `build_atlas`. Use `collectri` or `reactome` for a single layer. The bundle includes 20,080 signed TF–target pairs and 18,097 undirected Reactome pairs. Kinase data require a local file because upstream redistribution terms vary.
+
+Open **Additional DB context (faint)** to see annotations outside the top 15 displayed expression edges. The command reports the number of matches. Check gene symbols and capitalization if it returns zero.
 
 For your own table, use `--interactions edges.csv.gz` (CSV or gzip). Supply `source,target,layer,sign` with exact gene symbols, layer `tf`, `kinase` or `reactome`, and optional sign `positive`, `negative` or `unknown`. The alternative column `regulatory_sign` accepts 1 and -1. TF and kinase pairs are directed. Reactome pairs are undirected. A supplied table replaces any previous annotations. Combine all desired layers in one file. Without this option, raw counts use expression alone and prepared inputs keep existing annotations.
 
