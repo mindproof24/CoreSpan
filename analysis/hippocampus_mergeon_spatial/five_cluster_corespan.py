@@ -1,7 +1,8 @@
-"""Disjoint spatial-contact groups of five original clusters, then mergeon.
+"""Disjoint spatial-contact groups of five original clusters, then CoreSpan.
 Spatial partition is a reproducible heuristic, NOT anatomical atlas registration.
 """
 from pathlib import Path
+import sys
 import json, time, resource, html
 import numpy as np
 import pandas as pd
@@ -12,7 +13,8 @@ from scipy.sparse.csgraph import connected_components
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from analyze import expression_graph, gene_support, kruskal, candidates, select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import expression_graph, gene_support, kruskal, candidates, select_optimal_components
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'five_cluster_mergeon'
@@ -138,5 +140,5 @@ for i,ax in enumerate(axes.flat,1):
     ax.set_title(f'G{i:02d} — {mask.sum():,} cells');ax.set_aspect('equal');ax.invert_yaxis();ax.legend(title='Original clusters',markerscale=4,fontsize=7)
 fig.tight_layout();fig.savefig(OUT/'spatial_groups.png',dpi=140);plt.close(fig)
 links=''.join(f'<section><h2>{r.group}: clusters {r.clusters}</h2><p>{r.n_cells} cells; {r.modules} components; sizes {r.module_sizes}</p><a href="{r.group}/modules.json">Genes</a> | <a href="{r.group}/cluster_mean_activity.csv">Cluster mean activities</a><br><img loading="lazy" src="{r.group}/activity_panorama.png" style="width:100%"></section>' for r in summary.itertuples())
-(OUT/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Five-cluster mergeon</title><style>body{font:16px sans-serif;max-width:1400px;margin:30px auto}section{border-top:1px solid #ccc;margin-top:30px}</style><h1>Disjoint five-cluster spatial contact groups</h1><p>Exploratory graph partition, not anatomical regions. All 50 clusters and 162,033 cells used exactly once. Each group has an independent gene hierarchy. Component IDs and q99 activity normalization are local to each group; colors are not absolute cross-group expression comparisons. Grey points are outside the group, not zero activity.</p><a href="group_summary.csv">Summary</a> | <a href="group_cluster_annotations.csv">Candidate annotations</a><br><img src="spatial_groups.png" style="width:100%">'+links)
+(OUT/'index.html').write_text('<!doctype html><meta charset="utf-8"><title>Five-cluster CoreSpan</title><style>body{font:16px sans-serif;max-width:1400px;margin:30px auto}section{border-top:1px solid #ccc;margin-top:30px}</style><h1>Disjoint five-cluster spatial contact groups</h1><p>Exploratory graph partition, not anatomical regions. All 50 clusters and 162,033 cells used exactly once. Each group has an independent gene hierarchy. Component IDs and q99 activity normalization are local to each group; colors are not absolute cross-group expression comparisons. Grey points are outside the group, not zero activity.</p><a href="group_summary.csv">Summary</a> | <a href="group_cluster_annotations.csv">Candidate annotations</a><br><img src="spatial_groups.png" style="width:100%">'+links)
 (OUT/'run_summary.json').write_text(json.dumps(dict(seconds=time.perf_counter()-start,peak_rss_MiB=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss/1024,n_cells=len(a),groups=len(groups),modules=len(module_rows),partition_score=float(best_score),all_clusters_once=True,all_cells_once=bool((group_id>0).all())),indent=2))

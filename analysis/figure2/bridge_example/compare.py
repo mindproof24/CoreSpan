@@ -8,9 +8,8 @@ import pandas as pd
 from scipy import sparse
 
 OUT = Path(__file__).resolve().parent
-sys.path.insert(0, str(OUT.parents[1] / 'expression_hierarchy_atlas'))
-from hierarchy_algorithms import kruskal, average_linkage
-from mergeon_core_atlas.core_components import candidates, select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from corespan import kruskal, average_linkage, candidates, select_optimal_components
 
 genes = [f'G{k}' for k in range(1, 16)]
 groups = np.repeat(list('ABC'), 5)

@@ -2,6 +2,7 @@
 Descriptive in-sample diagnostics, not independent anatomical validation.
 """
 from pathlib import Path
+import sys
 import json
 import numpy as np
 import pandas as pd
@@ -9,7 +10,8 @@ import anndata as ad
 import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
-from analyze import spatial_graph, moran
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import spatial_graph, moran
 
 ROOT=Path(__file__).resolve().parent
 OUT=ROOT/'five_cluster_mergeon'

@@ -7,8 +7,8 @@ import pandas as pd
 from scipy import sparse
 
 out = Path(__file__).resolve().parent
-sys.path.insert(0, str(out.parents[4] / 'hippocampus_mergeon_spatial'))
-from analyze import expression_graph, kruskal, candidates, select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[6]))
+from corespan import expression_graph, kruskal, candidates, select_optimal_components
 
 import argparse
 parser = argparse.ArgumentParser(description=__doc__)

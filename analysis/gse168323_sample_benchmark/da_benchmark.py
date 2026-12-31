@@ -12,7 +12,9 @@ ROOT=SOURCE/"da_author"
 BASE=SOURCE.parent
 sys.path.insert(0,str(BASE/'cs_core_benchmark/benchmark_v1'))
 sys.path.insert(0,str(BASE/'cs_core_benchmark/software/CS-CORE_python'))
-from methods import estimate,paper_adjacency,cut_tom,positive_knn,kruskal,candidates,select_optimal_components
+from methods import estimate,paper_adjacency,cut_tom
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import positive_knn, kruskal, candidates, select_optimal_components
 DATA=BASE.parent/'data/GSE168323/GSE168323.h5ad'
 NGENES=500
 

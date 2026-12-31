@@ -1,6 +1,13 @@
-from da_benchmark import *
+from pathlib import Path
+import sys
+import json
+import numpy as np
+import pandas as pd
+from scipy import sparse
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from corespan import kruskal, candidates, select_optimal_components
 from scipy.sparse.csgraph import minimum_spanning_tree
-out=SOURCE/'dopa_all'
+out=Path(__file__).resolve().parent
 o=pd.read_csv(out/'obs.csv',index_col=0)
 z=sparse.load_npz(out/'z.npz')
 tr=np.ones(len(o),dtype=bool)

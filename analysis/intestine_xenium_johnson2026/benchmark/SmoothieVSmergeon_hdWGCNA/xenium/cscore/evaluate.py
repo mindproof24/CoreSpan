@@ -4,8 +4,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import sys
 root=Path(__file__).resolve().parent
-sys.path.insert(0,str(root.parents[4]/'hippocampus_mergeon_spatial'))
-from analyze import expression_graph,gene_support,spatial_graph,moran
+sys.path.insert(0, str(Path(__file__).resolve().parents[6]))
+from corespan import expression_graph, gene_support, spatial_graph, moran
 rows=[]
 for day in ['d54','d57']:
     src=root.parents[2]/'official_results'/day

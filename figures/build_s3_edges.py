@@ -13,8 +13,8 @@ import pandas as pd
 HERE = Path(__file__).resolve().parent
 ANALYSIS = HERE.parent / "analysis"
 BENCH = ANALYSIS / "intestine_xenium_johnson2026/benchmark"
-sys.path.insert(0, str(ANALYSIS / "hippocampus_mergeon_spatial"))
-from analyze import expression_graph
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from corespan import expression_graph
 
 
 def read_tom(path):

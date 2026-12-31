@@ -14,7 +14,7 @@ Each chart follows the input files through the scripts to the manuscript panels.
 flowchart TD
     A["10x mouse brain replicate 1<br/>Matrix, cells and original cluster labels"] --> B["inspect_full_spatial.py --write-h5ad<br/>full_raw_genes.h5ad"]
     B --> C["annotate_full_brain.py<br/>Marker evidence and cluster labels"]
-    B --> D["five_cluster_mergeon.py<br/>50 clusters into 10 spatial groups"]
+    B --> D["five_cluster_corespan.py<br/>50 clusters into 10 spatial groups"]
     C --> D
     D --> E["score_five_cluster_projection.py<br/>Cluster projection metrics"]
     E --> F["compare_five_cluster_bounds.py<br/>G07 modules and activity, 10–30 genes"]

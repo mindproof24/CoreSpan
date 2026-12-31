@@ -11,9 +11,8 @@ from scipy import sparse
 from scipy.cluster.hierarchy import dendrogram
 
 HERE = Path(__file__).resolve().parent
-sys.path.insert(0, str(HERE.parent / "expression_hierarchy_atlas"))
-from hierarchy_algorithms import kruskal
-from mergeon_core_atlas.core_components import candidates, select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import kruskal, candidates, select_optimal_components
 
 genes = [f"G{i+1}" for i in range(10)]
 cells = [f"Cell{i+1:02}" for i in range(20)]

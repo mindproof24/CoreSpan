@@ -1,11 +1,13 @@
 """Controlled 5–50 vs 10–30 comparison: reuse graph, cells and q99 exactly."""
 from pathlib import Path
+import sys
 import json
 import numpy as np
 import pandas as pd
 import anndata as ad
 from scipy import sparse
-from analyze import kruskal,candidates,select_optimal_components,spatial_graph,moran
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import kruskal, candidates, select_optimal_components, spatial_graph, moran
 
 ROOT=Path(__file__).resolve().parent
 BASE=ROOT/'five_cluster_mergeon'

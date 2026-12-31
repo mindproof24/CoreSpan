@@ -6,10 +6,8 @@ from scipy import sparse,stats
 from scipy.spatial.distance import squareform
 from sklearn.metrics import adjusted_rand_score,average_precision_score,precision_recall_curve
 ROOT=Path(__file__).resolve().parent
-PROJECT=ROOT.parent.parent/'expression_hierarchy_atlas'
-sys.path.insert(0,str(PROJECT));sys.path.insert(0,str(PROJECT/'mergeon_core_atlas'))
-from hierarchy_algorithms import kruskal
-from core_components import candidates,select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from corespan import positive_knn, kruskal, candidates, select_optimal_components
 
 
 def bh(p):
@@ -34,13 +32,6 @@ def estimate(x,s,method):
  if not np.isfinite(r).all() or not np.isfinite(p).all():raise ValueError('nonfinite estimator output')
  r=np.clip(r,-1,1);p=np.clip(p,0,1);np.fill_diagonal(r,1);np.fill_diagonal(p,1)
  return r,p,time.perf_counter()-t
-
-def positive_knn(r,k=50):
- a=np.maximum(r,0).copy();np.fill_diagonal(a,0);n=len(a)
- # Stable ID tie breaking.
- order=np.argsort(-a,axis=1,kind='stable')[:,:min(k,n-1)]
- b=np.zeros_like(a);rows=np.arange(n)[:,None];b[rows,order]=a[rows,order]
- return np.maximum(b,b.T)
 
 def paper_adjacency(r,p):
  ij=np.triu_indices(len(r),1);keep=bh(p[ij])<.05;a=np.zeros_like(r)

@@ -66,7 +66,7 @@ def export_atlas(adata, output, title="Network atlas"):
     palette = ["#0072B2","#B94224","#00846B","#9863AD","#9D7400"]
     if __package__ in (None, ""):
         sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-    from analysis.expression_hierarchy_atlas.mergeon_core_atlas.core_components import correlation_map
+    from corespan import correlation_map
     activity = np.column_stack(activities)
     xy, _, _ = correlation_map(activity)
     data = dict(ids=ids, labels=[str(labels[i]) for i in ids], colors=[palette[i % len(palette)] for i in range(len(ids))],

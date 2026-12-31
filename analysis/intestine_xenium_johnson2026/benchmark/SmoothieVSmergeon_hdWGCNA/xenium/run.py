@@ -7,8 +7,8 @@ import anndata as ad
 root=Path(__file__).resolve().parent
 base=root.parent/'cerebellum'
 sys.path.insert(0,str(base/'python_packages'))
-sys.path.insert(0,str(root.parents[3]/'hippocampus_mergeon_spatial'))
-from analyze import expression_graph,gene_support,spatial_graph,moran
+sys.path.insert(0, str(Path(__file__).resolve().parents[5]))
+from corespan import expression_graph, gene_support, spatial_graph, moran
 import smoothie
 import matplotlib.pyplot as plt
 

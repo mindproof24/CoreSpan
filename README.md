@@ -15,7 +15,7 @@ From a terminal with Python 3.12 and Git installed, run:
 ```bash
 git clone https://github.com/mindproof24/CoreSpan.git
 cd CoreSpan
-python -m pip install -r requirements.txt
+python -m pip install -e .
 python example.py
 ```
 
@@ -74,11 +74,21 @@ Click a circle or activity bar in **Component map** to update the gene network a
 
 ### Python or Spyder
 
-Run from the cloned repository, or add its directory to your Python path. If you already have an AnnData object, pass it directly to `build_atlas`.
+Install the checkout once with `python -m pip install -e .` from the repository root in the environment used by Spyder or your notebook. Then import `corespan` from any working directory.
+
+```python
+import corespan as cs
+
+# adata contains raw counts in layers["counts"], Leiden labels and a 2D UMAP.
+result = cs.fit(adata)
+cs.export_atlas(result, "atlas.html")
+```
+
+For the underlying algorithms use `from corespan import expression_graph, kruskal, candidates, select_optimal_components`. See [graph construction](corespan/graph.py), [hierarchy](corespan/hierarchy.py), [component selection](corespan/components.py), [tree indexing](corespan/tree_index.py) and [induced subgraph recovery](corespan/model.py). The package does not import manuscript scripts. The following equivalent example reads a file and writes HTML in one call.
 
 ```python
 import anndata as ad
-from corespan_atlas import build_atlas
+from corespan import build_atlas
 
 adata = ad.read_h5ad("sample.h5ad")
 result = build_atlas(adata, "atlas.html", counts="counts", cluster_key="leiden")
@@ -163,7 +173,7 @@ The first command generates a deterministic 20-cell example with the illustrated
 
 | Analysis | Source |
 | --- | --- |
-| Graph hierarchy and component selection | [Kruskal hierarchy](analysis/expression_hierarchy_atlas/hierarchy_algorithms.py), [component scoring and selection](analysis/expression_hierarchy_atlas/mergeon_core_atlas/core_components.py) |
+| Graph hierarchy and component selection | [Kruskal hierarchy](corespan/hierarchy.py), [component scoring and selection](corespan/components.py) |
 | Figure 1 and S1, mouse hippocampus | [Spatial analysis and G07 plots](analysis/hippocampus_mergeon_spatial) |
 | Figure 2 and S2 | [Synthetic examples](analysis/figure2) |
 | Figure 3 and Table S1, human intestine | [Xenium analyses](analysis/intestine_xenium_johnson2026/benchmark/SmoothieVSmergeon_hdWGCNA/xenium), including `full_correlation/k_sensitivity.py` and `top2/performance_report/code/build_report.py` |

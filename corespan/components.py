@@ -1,9 +1,6 @@
 """Positive-lifetime Kruskal components; deterministic maximum-weight antichain."""
-import sys
-from pathlib import Path
-sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import numpy as np
-from tree_lca_index import LCAIndex
+from .tree_index import LCAIndex
 
 def candidates(tree,nmin=10,nmax=300,pmin=.001,bmin=.1,exclude_singletons=True,tie_tol=1e-12):
  idx=LCAIndex(tree)

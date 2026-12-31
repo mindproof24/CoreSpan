@@ -16,3 +16,7 @@ data/
 !/docs/figure-workflows.md
 !/atlas/resources/reactome_human.csv.gz
 !/atlas/resources/collectri_human.csv.gz
+!/pyproject.toml
+*.egg-info/
+build/
+dist/

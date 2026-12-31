@@ -1,0 +1,22 @@
+[build-system]
+requires = ["setuptools>=64"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "CoreSpan"
+version = "0.1.0"
+description = "CoreSpan co-expression graph discovery and interactive atlas"
+dynamic = ["dependencies"]
+
+[project.scripts]
+corespan-atlas = "corespan_atlas:main"
+
+[tool.setuptools]
+packages = ["corespan", "atlas"]
+py-modules = ["corespan_atlas"]
+
+[tool.setuptools.dynamic]
+dependencies = {file = ["requirements.txt"]}
+
+[tool.setuptools.package-data]
+atlas = ["viewer.html.in", "resources/*.csv.gz", "resources/README.md"]

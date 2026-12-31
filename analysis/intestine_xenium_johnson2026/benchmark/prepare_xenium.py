@@ -10,8 +10,8 @@ import pandas as pd
 from scipy import sparse
 
 ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT.parents[1] / "hippocampus_mergeon_spatial"))
-from analyze import candidates, expression_graph, gene_support, kruskal, select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from corespan import candidates, expression_graph, gene_support, kruskal, select_optimal_components
 
 
 def single(paths, description):

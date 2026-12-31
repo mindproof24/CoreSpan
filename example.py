@@ -2,7 +2,7 @@
 from pathlib import Path
 import anndata as ad
 import numpy as np
-from corespan_atlas import build_atlas
+from corespan import build_atlas
 
 
 def main():

@@ -1,4 +1,4 @@
-"""Expression-only mergeon discovery; post-hoc activity on real Xenium centroids.
+"""Expression-only CoreSpan discovery; post-hoc activity on real Xenium centroids.
 
 Primary settings are unchanged. Explicit sensitivity conditions do not replace
 the baseline. Regional labels select the paper's hippocampal subset, but neither
@@ -15,16 +15,11 @@ import h5py
 import numpy as np
 import pandas as pd
 from scipy import sparse
-from scipy.spatial import cKDTree
 
 ROOT = Path(__file__).resolve().parent
-BASE = ROOT.parent / 'expression_hierarchy_atlas'
-sys.path.insert(0, str(BASE))
-sys.path.insert(0, str(BASE / 'mergeon_core_atlas'))
-from hierarchy_algorithms import kruskal
-from core_components import candidates, select_optimal_components
-# Historical benchmark snapshots import this name from analyze.
-select_antichain = select_optimal_components
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from corespan import (expression_graph, gene_support, kruskal, candidates,
+                      select_optimal_components, spatial_graph, moran)
 
 REGIONS = {13: 'DG', 27: 'CA1', 42: 'CA3'}
 PREFIX = 'https://cf.10xgenomics.com/samples/xenium/1.0.2/Xenium_V1_FF_Mouse_Brain_MultiSection_1/Xenium_V1_FF_Mouse_Brain_MultiSection_1_'
@@ -74,46 +69,6 @@ def load_data():
     counts = counts[:, keep]
     assert np.isfinite(counts).all() and (counts >= 0).all()
     return counts, gene_table.loc[keep, 'gene'].to_numpy(), cells.loc[subset], cells, gene_table
-
-
-def expression_graph(counts, k):
-    total = counts.sum(1, keepdims=True)
-    x = np.log1p(np.divide(counts*1e4, total, out=np.zeros_like(counts), where=total>0))
-    r = np.corrcoef(x, rowvar=False)
-    assert np.isfinite(r).all()
-    w = np.maximum(r, 0)
-    np.fill_diagonal(w, 0)
-    order = np.argsort(-w, axis=1, kind='stable')[:, :min(k, len(w)-1)]
-    a = np.zeros_like(w)
-    row = np.arange(len(w))[:, None]
-    a[row, order] = w[row, order]
-    return x, r, np.maximum(a, a.T)
-
-
-def gene_support(x):
-    q = np.array([np.quantile(v[v>0], .99) if np.any(v>0) else np.nan for v in x.T])
-    p = np.divide(x, q, out=np.zeros_like(x), where=np.isfinite(q) & (q>0))
-    return np.clip(p, 0, 1), q
-
-
-def spatial_graph(xy, k=8, radius=200):
-    """Post-hoc binary symmetric kNN, capped at 200 um; no long hemisphere bridges."""
-    dist, indices = cKDTree(xy).query(xy, k=min(k+1, len(xy)))
-    rows = np.repeat(np.arange(len(xy)), indices.shape[1]-1)
-    cols = indices[:, 1:].ravel()
-    valid = dist[:, 1:].ravel() <= radius
-    a = sparse.csr_matrix((np.ones(valid.sum()), (rows[valid], cols[valid])), shape=(len(xy), len(xy)))
-    a = a.maximum(a.T)
-    a.setdiag(0)
-    a.eliminate_zeros()
-    return a
-
-
-def moran(values, adjacency):
-    z = np.asarray(values) - np.mean(values)
-    if np.dot(z, z) <= 1e-20 or adjacency.sum() == 0:
-        return np.nan
-    return float(len(z)/adjacency.sum() * np.dot(z, adjacency @ z)/np.dot(z, z))
 
 
 def evaluate(activity, counts, cells, adjacency, permutations=499):
