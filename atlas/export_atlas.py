@@ -3,6 +3,7 @@ import argparse
 import base64
 import html
 import json
+import sys
 from pathlib import Path
 
 import anndata
@@ -63,11 +64,16 @@ def export_atlas(adata, output, title="Network atlas"):
         activities.append(values.mean(1))
         columns.append(base64.b64encode(values.T.astype("<f4").tobytes()).decode())
     palette = ["#0072B2","#B94224","#00846B","#9863AD","#9D7400"]
+    if __package__ in (None, ""):
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    from analysis.expression_hierarchy_atlas.mergeon_core_atlas.core_components import correlation_map
+    activity = np.column_stack(activities)
+    xy, _, _ = correlation_map(activity)
     data = dict(ids=ids, labels=[str(labels[i]) for i in ids], colors=[palette[i % len(palette)] for i in range(len(ids))],
                 cells=[dict(cell_id=name, leiden=cluster, phate1=x, phate2=y)
                        for name,cluster,(x,y) in zip(adata.obs_names,clusters,coords)],
-                cores=[dict(component_id=n["component"]) for n in networks],
-                activity=np.column_stack(activities), cell_p=columns, gene_networks=networks)
+                cores=[dict(component_id=n["component"], xy=pos) for n, pos in zip(networks, xy)],
+                activity=activity, cell_p=columns, gene_networks=networks)
     template = Path(__file__).with_name("viewer.html.in").read_text()
     payload = json.dumps(data, default=lambda v: v.tolist(), separators=(",", ":"), allow_nan=False)
     Path(output).write_text(template.replace("__TITLE__",html.escape(title)).replace("__DATA__",payload.replace("<", r"\u003c")),encoding="utf-8")

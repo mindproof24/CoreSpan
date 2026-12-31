@@ -1,4 +1,35 @@
-<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>__TITLE__</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#22364a;font:14px system-ui}header{padding:20px;background:#182f46;color:white}h1{margin:0;font-size:25px}main{padding:16px}.controls{background:white;padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5;border-radius:10px}button,select,input{padding:6px;font:inherit}button{cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.panel{background:white;border:1px solid #d9e0e8;border-radius:12px;padding:15px;min-width:0}h2{font-size:18px;margin:0 0 10px}canvas{width:100%;height:390px;background:#fcfdff}#heat{height:220px}#tree{height:300px}small,.note{color:#637286}.scroll{max-height:260px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px;text-align:left;border-bottom:1px solid #ddd}th{position:sticky;top:0;background:#edf2f8}#status{padding:12px}.tag{background:#edf2f8;padding:7px;display:inline-block;margin:3px;border-radius:5px}@media(max-width:900px){.grid{grid-template-columns:1fr}}</style><main><section class="panel cluster-picker" aria-labelledby="cluster-heading"><h1>__TITLE__</h1><h2 id="cluster-heading">Cell clusters</h2><p>Select a UMAP cluster to inspect its network and cell activity.</p><canvas id="selector" width="740" height="330" style="width:min(740px,100%);height:auto;cursor:pointer"></canvas><div id="clusterButtons" role="group" aria-label="Cell clusters"></div></section><style>.networkSplit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}.networkSplit>div{min-width:0}@media(max-width:1050px){.networkSplit{grid-template-columns:1fr}}</style><section class="panel" style="grid-column:1/-1"><h2 id="networkTitle">Selected core gene network</h2>
+<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>__TITLE__</title><style>*{box-sizing:border-box}body{margin:0;background:#f3f5f9;color:#22364a;font:14px system-ui}header{padding:20px;background:#182f46;color:white}h1{margin:0;font-size:25px}main{padding:16px}.controls{background:white;padding:12px;display:flex;gap:12px;flex-wrap:wrap;align-items:center;position:sticky;top:0;z-index:5;border-radius:10px}button,select,input{padding:6px;font:inherit}button{cursor:pointer}.grid{display:grid;grid-template-columns:1fr 1fr;gap:15px;margin-top:15px}.panel{background:white;border:1px solid #d9e0e8;border-radius:12px;padding:15px;min-width:0}h2{font-size:18px;margin:0 0 10px}canvas{width:100%;height:390px;background:#fcfdff}#heat{height:220px}#tree{height:300px}small,.note{color:#637286}.scroll{max-height:260px;overflow:auto}table{width:100%;border-collapse:collapse;font-size:12px}th,td{padding:6px;text-align:left;border-bottom:1px solid #ddd}th{position:sticky;top:0;background:#edf2f8}#status{padding:12px}.tag{background:#edf2f8;padding:7px;display:inline-block;margin:3px;border-radius:5px}@media(max-width:900px){.grid{grid-template-columns:1fr}}</style><main><section class="panel cluster-picker" aria-labelledby="cluster-heading"><h1>__TITLE__</h1><h2 id="cluster-heading">Cell clusters</h2><p>Select a UMAP cluster to inspect its network and cell activity.</p><canvas id="selector" width="740" height="330" style="width:min(740px,100%);height:auto;cursor:pointer"></canvas><div id="clusterButtons" role="group" aria-label="Cell clusters"></div></section><section class="panel component-panel">
+  <div class="component-head"><h2>Component map</h2><span id="componentScope"></span></div>
+  <p class="note">Select a core to update the network and cell activity below. Positions summarize activity similarity across cells. Hover for the full gene list.</p>
+  <div class="component-grid">
+    <div class="map-wrap"><div id="coreMap" role="group" aria-label="Fixed component positions"></div>
+      <div class="map-key">Mean activity <span>0</span><i></i>1 · Circle size reflects gene count</div>
+    </div>
+    <div><div id="componentDetail"></div><div id="componentList" role="group" aria-label="Core activity by component"></div></div>
+  </div>
+</section>
+<style>
+.component-panel{padding:20px 24px;margin-bottom:18px}
+.component-head,.map-key,.core-row{display:flex;align-items:center;gap:10px}
+.component-head{justify-content:space-between;flex-wrap:wrap}
+.component-head h2{margin:0}
+#componentScope{font-weight:600;color:#17647c}
+.component-grid{display:grid;grid-template-columns:1.6fr 1fr;gap:24px}
+.map-wrap{background:#f6f9fc;border-radius:12px;padding:6px}
+#coreMap{position:relative;height:258px}
+.core-dot{position:absolute;transform:translate(-50%,-50%);border:1px solid #7496a9;border-radius:50%;padding:0;font-size:13px;font-weight:700}
+.core-dot[aria-pressed=true],.core-dot:hover{outline:3px solid #e38a35;outline-offset:3px;z-index:1}
+.map-key{justify-content:center;font-size:12px;color:#506577;flex-wrap:wrap;padding:8px}
+.map-key i{width:92px;height:8px;border-radius:5px;background:linear-gradient(90deg,#e7f3fc,#0c5888)}
+#componentDetail{font-size:14px;font-weight:600;padding:6px 0 12px}
+#componentList{max-height:250px;overflow:auto;display:grid;grid-template-columns:1fr;gap:4px;align-content:start}
+.core-row{color:#27435d;border:1px solid transparent;background:#f7f9fc;border-radius:6px;font-variant-numeric:tabular-nums;padding:8px}
+.core-row[aria-pressed=true],.core-row:hover{border-color:#d98a3f;background:#fff5e8}
+.core-row b{width:34px;text-align:left}
+.core-row meter{min-width:0;flex:1;height:14px}.core-row small{flex:1.5;min-width:0;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+@media(max-width:850px){.component-grid{grid-template-columns:1fr}.component-panel{padding:14px}}
+</style>
+<style>.networkSplit{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:16px}.networkSplit>div{min-width:0}@media(max-width:1050px){.networkSplit{grid-template-columns:1fr}}</style><section class="panel" style="grid-column:1/-1"><h2 id="networkTitle">Selected core gene network</h2>
 <div><label>Core <select id="netCore"></select></label> <label>Network cluster <select id="netRegion"><option value="best">Highest mean activity (automatic)</option><option value="all">All cells</option></select></label> <label>Edge budget <select id="netBudget"><option value="1">Top n</option><option value="2" selected>Top 2n</option><option value="3">Top 3n</option><option value="all">All eligible</option></select></label> <label>Minimum joint detection <input id="netJoint" type="number" min="0" max="1" step=".05" value=".10" style="width:80px"></label> <label><input id="netBackbone" type="checkbox">Reference backbone (dashed, context only)</label> <label><input id="netBio" type="checkbox">Additional DB context (faint)</label> <label>Additional context type <select id="netBioType"><option value="all">All types</option><option value="tf">TF</option><option value="kinase">Kinase</option><option value="reactome">Reactome</option></select></label> <label>Unconnected displayed nodes <select id="netIsolates"><option value="dim">Dim + dashed outline</option><option value="hide">Hide</option><option value="show">Show normally</option></select></label> <label><input id="netInspect" type="checkbox" checked>Click details</label> <label><input id="netLabels" type="checkbox">All labels</label> <button id="netReset">Reset zoom</button> <button id="netResetLayout">Reset node positions</button></div>
 <p id="networkInfo"></p><div id="networkLegend"></div><p id="networkSelection" style="background:#edf2f8;padding:12px;white-space:pre-line">Click an edge or gene to inspect it.</p><div class="networkSplit"><div><h3>Gene network</h3><div style="overflow:hidden;border:1px solid #ddd"><svg id="geneNetwork" viewBox="0 0 1200 720" style="width:100%;height:650px;background:#fcfdff;touch-action:none"></svg></div></div><div><h3 id="netActivityTitle">Selected component activity in cells</h3><div id="netclusterLegend" style="display:flex;flex-wrap:wrap;gap:3px;margin-bottom:8px"></div><label><input id="netFloating" type="checkbox">Floating top-3 cluster · 12 edges each</label><canvas id="netActivityMap" width="900" height="720" style="height:650px;width:100%;border:1px solid #ddd;touch-action:none"></canvas><div style="display:flex;align-items:center;gap:8px">0 <span style="display:inline-block;width:180px;height:12px;background:linear-gradient(to right,rgb(220,239,240),rgb(15,113,122))"></span> 1 · Mean normalized gene expression <button id="netActivityReset">Reset cell view</button></div><p id="netActivityInfo"></p><p id="netActivityCell" class="note">Click a cell for activity. Wheel: zoom; drag: pan.</p></div></div><p class="note">Scroll to zoom; drag a node to move it, or drag the background to pan. Click nodes/edges for details. Node positions persist across cluster changes during this page session; Reset node positions restores the initial layout. Edge strength: reference correlation × mean within-cell coactivity. Strongest 15 use DB type colors when annotated, otherwise dark blue. Additional DB context is faint; switching it on does not change expression support. Node color: mean expression [0,1]; size: detection fraction. Genes with no currently displayed edge are dimmed with a dashed outline by default; this is display filtering, not biological inactivity. DB overlay colors are annotations, not evidence of active causal regulation. This panel uses the explicitly selected cluster mean, independently of panorama stage/cell controls.</p>
 <div style="display:grid;grid-template-columns:1fr 2fr;gap:20px"><div><h3>cluster activity ranking</h3><div id="networkRanking" class="scroll"></div></div><div><h3>Strongest displayed expression edges</h3><div id="networkEdges" class="scroll"></div></div></div></section>
@@ -39,11 +70,11 @@ function drawGeneNetwork(){
  $('networkEdges').innerHTML=table(shown.slice(0,30).map(e=>({source:n.genes[e.source],target:n.genes[e.target],reference:e.reference,coactivity:r.support[e.i],weight:e.weight,joint_detection:e.joint})),['source','target','reference','coactivity','weight','joint_detection']);
  const isolated=degree.filter(d=>d===0).length;$('networkInfo').textContent+=` ${isolated} genes have no displayed edge; ${$('netIsolates').value==='hide'?isolated:0} genes hidden.`;
  const legends=[['#125fa4','Top expression edge without DB annotation'],['#a4c9e4','Other selected expression edges'],['#9060c5','TF annotation'],['#c94d61','Negative TF annotation'],['#dd8d32','Kinase annotation'],['#29936e','Reactome annotation (undirected)']];if($('netBackbone').checked)legends.push(['#bbc2ca','Dashed: reference backbone only']);$('networkLegend').innerHTML=legends.map(([c,l])=>`<span style="display:inline-block;margin:6px"><b style="color:${c}">━━</b> ${esc(l)}</span>`).join('')+'<br><small>Thick colored lines: top expression-supported edges with DB annotation (always visible). Alternating colors: multiple annotations. These expression lines are undirected; DB direction is listed on click. Faint curves: additional DB context, not newly activated edges; arrows show DB direction. Node color: pale teal → dark teal mean expression; size: detection fraction.</small>';
- drawNetworkActivity(label);paintSelector(label);
+ drawNetworkActivity(label);paintSelector(label);paintCores(label);
  netLast={isolated,displayedNodes:n.genes.length-($('netIsolates').value==='hide'?isolated:0),component:n.component,region:label,shown:shown.length,total:n.edges.length,eligible:ranked.length,coordinates:xy,weights:shown.map(e=>e.weight)};
 }
 DATA.gene_networks.forEach((n,i)=>$('netCore').add(new Option(n.component,i)));Object.keys(DATA.gene_networks[0].regions).filter(l=>l!=='all').forEach(l=>$('netRegion').add(new Option('cluster '+l,l)));
-$('netCore').onchange=()=>{selected=Number($('netCore').value);draw()};for(const id of ['netRegion','netBudget','netJoint','netBackbone','netBio','netBioType','netIsolates','netLabels'])$(id).onchange=drawGeneNetwork;
+$('netCore').onchange=()=>selectCore(Number($('netCore').value));for(const id of ['netRegion','netBudget','netJoint','netBackbone','netBio','netBioType','netIsolates','netLabels'])$(id).onchange=drawGeneNetwork;
 $('netBioType').onchange=()=>{$('netBio').checked=true;drawGeneNetwork()};
 $('netReset').onclick=()=>$('geneNetwork').setAttribute('viewBox','0 0 1200 720');let drag=null,downTarget=null,nodeDrag=null;
 $('netResetLayout').onclick=()=>{delete netPositions[selected];drawGeneNetwork()};
@@ -260,13 +291,69 @@ window.featureProjection = (() => {
   const reset=$('netActivityReset').onclick;
   $('netActivityReset').onclick=()=>{angle(-20);pinned=-1;reset()};
   const detail=i=>DATA.cells[i].cell_id+' · '+DATA.cells[i].leiden+' · '+caption+' = '+values[i].toFixed(5);
-  return {draw,pickNetwork,cellDetail:i=>{pinned=i;refresh();return detail(i)}};
+  return {draw,pickNetwork,selectCore(k,add){lastCore=k;update(core(k),add)},cellDetail:i=>{pinned=i;refresh();return detail(i)}};
 })();
 
 const {labels,ids,colors}=DATA;
 const axes=['phate1','phate2'].map(key=>{const v=DATA.cells.map(c=>c[key]);return [Math.min(...v),Math.max(...v)]});
 const scale=Math.min(710/(axes[0][1]-axes[0][0]),300/(axes[1][1]-axes[1][0]));
 const points=DATA.cells.map(c=>[370+scale*(c.phate1-(axes[0][1]+axes[0][0])/2),165-scale*(c.phate2-(axes[1][1]+axes[1][0])/2),c.leiden]);
+// Keep global MDS coordinates fixed. Separate overlapping hit targets on resize only.
+function positionCores(){
+ const box=$('coreMap'),w=box.clientWidth;
+ if(!w)return;
+ const cores=DATA.cores, h=Math.max(258,Math.ceil(cores.length/Math.max(1,Math.floor(w/68)))*68);
+ box.style.height=h+'px';
+ const xs=cores.map(c=>c.xy[0]),ys=cores.map(c=>c.xy[1]);
+ const span=v=>Math.max(...v)-Math.min(...v),mid=v=>(Math.max(...v)+Math.min(...v))/2;
+ const scale=Math.min((w-76)/(span(xs)||Infinity),(h-76)/(span(ys)||Infinity));
+ const factor=span(xs)&&span(ys)?scale:span(xs)?(w-76)/span(xs):span(ys)?(h-76)/span(ys):1;
+ const taken=[];
+ cores.forEach((c,k)=>{
+   const x=w/2+(xs[k]-mid(xs))*factor,y=h/2-(ys[k]-mid(ys))*factor;
+   const size=Math.min(56,30+4*Math.sqrt(DATA.gene_networks[k].genes.length));
+   let a=x,b=y;
+   for(let j=0;j<2000;j++){
+     const r=5*Math.sqrt(j),angle=j*2.4;
+     a=Math.max(34,Math.min(w-34,x+r*Math.cos(angle)));
+     b=Math.max(34,Math.min(h-34,y+r*Math.sin(angle)));
+     if(taken.every(([u,v,d])=>Math.hypot(u-a,v-b)>=(size+d)/2+10))break;
+   }
+   taken.push([a,b,size]);
+   Object.assign(box.children[k].style,{left:a+'px',top:b+'px',width:size+'px',height:size+'px'});
+ });
+}
+function selectCore(k,add=false){
+ selected=k;
+ window.featureProjection.selectCore(k,add||$('featMulti').checked);
+ draw();
+}
+function paintCores(label){
+ const active=DATA.gene_networks[selected];
+ $('componentScope').textContent=(label==='all'?'All cells':'Cluster '+label)+' · '+active.regions[label].cells.toLocaleString()+' cells';
+ $('componentDetail').textContent=active.component+' · '+active.genes.length+' genes · '+active.edges.length+' edges · '+active.annotations.length+' DB annotations';
+ DATA.gene_networks.forEach((n,k)=>{
+   const v=n.regions[label].activity, dot=$('coreMap').children[k],row=$('componentList').children[k];
+   for(const button of [dot,row]){
+     button.setAttribute('aria-pressed',String(k===selected));
+     button.title=n.component+' · '+v.toFixed(3)+' · '+n.genes.join(', ');
+   }
+   dot.style.background='rgb('+[231-219*v,243-155*v,252-116*v].join(',')+')';
+   dot.style.color=v>.56?'white':'#163249';
+   row.querySelector('meter').value=v;
+   row.lastChild.textContent=v.toFixed(3);
+ });
+}
+DATA.gene_networks.forEach((n,k)=>{
+ const dot=document.createElement('button'),row=document.createElement('button');
+ dot.className='core-dot';dot.textContent=n.component;
+ row.className='core-row';row.innerHTML='<b></b><small></small><meter min="0" max="1"></meter><span></span>';
+ row.firstChild.textContent=n.component;
+ row.querySelector('small').textContent=n.genes.slice(0,3).join(', ')+(n.genes.length>3?' …':'');
+ dot.onclick=row.onclick=e=>selectCore(k,e.shiftKey);
+ $('coreMap').append(dot);$('componentList').append(row);
+});
+new ResizeObserver(positionCores).observe($('coreMap'));
 function choose(id){$('netRegion').value=id;draw()}
 function paintSelector(label){const ctx=$('selector').getContext('2d');ctx.clearRect(0,0,740,330);for(const [x,y,id] of points){ctx.fillStyle=label==='all'||id===label?colors[ids.indexOf(id)]:'#ddd';ctx.fillRect(x,y,2,2)}for(const b of $('clusterButtons').children)b.setAttribute('aria-pressed',String(b.value===label))}
 $('selector').onclick=e=>{const b=e.target.getBoundingClientRect(),x=(e.clientX-b.left)*740/b.width,y=(e.clientY-b.top)*330/b.height;let best=100,id='all';for(const [px,py,l] of points){const d=(x-px)**2+(y-py)**2;if(d<best){best=d;id=l}}choose(id)};

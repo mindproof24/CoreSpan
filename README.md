@@ -48,7 +48,29 @@ python corespan_atlas.py sample.h5ad --counts counts --cluster-key leiden --chec
 python corespan_atlas.py sample.h5ad atlas.html --counts counts --cluster-key leiden
 ```
 
+**Already normalized expression.** If X contains natural log1p values after normalization to 10,000 counts per cell across the supplied genes, use the following command. The CLI checks the inverse-transformed row sums and skips normalization. This option is unsuitable for scaled data or panels subset after normalization.
+
+```bash
+python corespan_atlas.py sample.h5ad atlas.html --log1p-cp10k X --cluster-key leiden --interactions human
+```
+
 The check validates the input format. Component discovery also requires sufficient variation and an eligible group of genes. The HTML contains cell identifiers and expression-derived scores. Review these before sharing.
+
+### Gene filters and core selection
+
+Discovery uses the Figure 5 gene filters by default. The full supplied panel determines each normalization total. Detection and symbol filters apply before Pearson correlations. Prepared atlases keep their existing cores.
+
+| Option | Default | Effect |
+|---|---|---|
+| `--min-detection` | 0.05 | Require positive expression in at least this fraction of all input cells |
+| `--keep-ribo` | off | Restore genes with RPL, RPS, MRPL or MRPS prefixes |
+| `--keep-mt` | off | Restore genes with the MT- prefix |
+| `--exclude-genes` | empty | Remove additional comma-separated gene symbols |
+| `--min-genes` / `--max-genes` | 10 / 30 | Inclusive component size limits, independent of the 50-neighbour graph |
+
+Symbol matching ignores case and uses gene names in `var_names`. Prefix filters do not recognize Ensembl IDs. To recover the previous discovery settings, add `--min-detection 0 --keep-ribo --keep-mt`. Constant genes are always removed.
+
+Click a circle or activity bar in **Component map** to update the gene network and cell map. Positions use classical MDS of correlation distances between all-cell core activity profiles, with small adjustments for overlapping labels. Circle size reflects gene count. Colour and bars show mean activity for the selected cluster. Shift-click to combine cores.
 
 ### Python or Spyder
 
@@ -122,7 +144,7 @@ Only within-core matches are shown. Annotation follows core selection and leaves
 
 ### How discovery works
 
-The CLI normalizes each cell to 10,000 counts, applies log1p and builds the union of the top 50 positive Pearson neighbours per gene. CoreSpan uses a maximum spanning forest to identify disjoint components that persist across thresholds and returns their original within-component graph edges. The independent size limits default to 10–30 genes. Use `--min-genes 5 --max-genes 50` to change them.
+For raw counts, the CLI normalizes each cell to 10,000 counts, applies log1p and builds the union of the top 50 positive Pearson neighbours per gene. CoreSpan uses a maximum spanning forest to identify disjoint components that persist across thresholds and returns their original within-component graph edges. The independent size limits default to 10–30 genes. Use `--min-genes 5 --max-genes 50` to change them.
 
 Dense arrays scale with cells × genes and genes squared. Start with a targeted panel. To reopen an already prepared CoreSpan AnnData file, omit `--counts`. The exporter expects scaled expression in [0, 1], `obs["cluster"]`, `obsm["X_umap"]`, `uns["cluster_labels"]` and `uns["cores"]`. Each edge row contains two zero-based indices into the component gene list and a reference correlation.
 
