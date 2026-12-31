@@ -7,6 +7,7 @@ import anndata as ad
 import numpy as np
 from scipy import sparse
 
+from atlas.annotations import attach_annotations
 from atlas.export_atlas import export_atlas
 
 
@@ -86,9 +87,11 @@ def prepare_counts(adata, counts, cluster_key, min_genes, max_genes):
 
 
 def build_atlas(adata, output="atlas.html", *, counts="counts", cluster_key="leiden",
-                min_genes=10, max_genes=30, title="CoreSpan network atlas"):
+                min_genes=10, max_genes=30, title="CoreSpan network atlas", interactions=None):
     """Discover components, write a standalone HTML and return the prepared AnnData."""
     result = prepare_counts(adata, _counts(adata, counts), cluster_key, min_genes, max_genes)
+    if interactions is not None:
+        attach_annotations(result, interactions)
     export_atlas(result, output, title)
     return result
 
@@ -103,7 +106,10 @@ def main():
     parser.add_argument("--min-genes", type=int, default=10)
     parser.add_argument("--max-genes", type=int, default=30)
     parser.add_argument("--title", default="Network atlas")
+    parser.add_argument("--interactions", help="reactome for bundled human pairs, or a CSV[.gz] path")
     args = parser.parse_args()
+    if args.interactions and args.interactions != "reactome" and args.output and Path(args.interactions).resolve() == Path(args.output).resolve():
+        parser.error("Choose an output path different from the interaction table.")
     if args.check and not args.counts:
         parser.error("Specify --counts X or --counts LAYER for --check.")
     if not args.check and not args.output:
@@ -119,14 +125,19 @@ def main():
             return
         if args.counts:
             result = build_atlas(obj, args.output, counts=args.counts, cluster_key=args.cluster_key,
-                                 min_genes=args.min_genes, max_genes=args.max_genes, title=args.title)
+                                 min_genes=args.min_genes, max_genes=args.max_genes, title=args.title, interactions=args.interactions)
         elif "cores" in obj.uns:
             result = obj
+            if args.interactions:
+                attach_annotations(obj, args.interactions)
             export_atlas(obj, args.output, args.title)
         else:
             parser.error("For discovery, specify --counts X or --counts LAYER and --cluster-key COLUMN.")
     except ValueError as exc:
         parser.error(str(exc))
+    if args.interactions:
+        matches = sum(len(c["annotations"]) for c in result.uns["cores"].values())
+        print(f"Matched {matches} within-core annotations.")
     print(f"Saved {len(result.uns['cores'])} components. Open {Path(args.output).resolve().as_uri()}")
 
 

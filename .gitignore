@@ -14,3 +14,4 @@ __pycache__/
 data/
 !/docs/g07-atlas.png
 !/docs/figure-workflows.md
+!/atlas/resources/reactome_human.csv.gz
